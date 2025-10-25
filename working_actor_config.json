@@ -1,0 +1,50 @@
+{
+  "actor_id": "tri_angle~airbnb-rooms-urls-scraper",
+  "actor_name": "Airbnb Rooms URLs Scraper",
+  "input_format": {
+    "startUrls": [
+      {
+        "url": "https://www.airbnb.com/rooms/1302891853935819700"
+      }
+    ]
+  },
+  "sample_result_keys": [
+    "id",
+    "coordinates",
+    "descriptionOriginalLanguage",
+    "metaDescription",
+    "seoTitle",
+    "sharingConfigTitle",
+    "thumbnail",
+    "url",
+    "androidLink",
+    "iosLink",
+    "propertyType",
+    "roomType",
+    "homeTier",
+    "personCapacity",
+    "rating",
+    "breadcrumbs",
+    "location",
+    "host",
+    "coHosts",
+    "locationSubtitle",
+    "locationDescriptions",
+    "title",
+    "description",
+    "htmlDescription",
+    "subDescription",
+    "isAvailable",
+    "price",
+    "brandHighlights",
+    "images",
+    "highlights",
+    "houseRules",
+    "cancellationPolicies",
+    "amenities",
+    "timestamp",
+    "language",
+    "checkIn",
+    "checkOut"
+  ]
+}

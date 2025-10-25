@@ -1,0 +1,4 @@
+https://www.airbnb.com/rooms/12345678
+https://m.airbnb.com/rooms/12345678
+https://www.airbnb.ca/rooms/12345678
+https://www.airbnb.com/rooms/12345678?adults=2&gclid=ABC123&utm_source=test#reviews

@@ -1,0 +1,555 @@
+{
+  "apify_success": true,
+  "listing_id": "1302891853935819700",
+  "title": "Under the Palms | Dream Outdoor Space + Free Bonus",
+  "full_description": "30A pet friendly beach house rental, Under the Palms, located in Santa Rosa Beach, FL by Panhandle Getaways is a 5 bedroom, 4 bathroom vacation complete with all of the conveniences of home. 4 Bikes IncludedThe spaceBonus - Free Activities Included - Message Us for More Details!FEATURES* 5 Bedrooms/4 Bathrooms/1 Half Bathroom* Pet Friendly* Backyard with Tropical Oasis* Seasonal Outdoor Sauna* Open Air Balconies* Large Living Area - 65\" Smart TV* Fully Equipped Kitchen with Breakfast Bar* Dining Area* Outdoor Seating, Grill and Firepit* Bedroom 1 - King Bed, 45\" Smart TV, En Suite Bathroom* Bedroom 2 - Queen Bed, 35\" Smart TV, En Suite Bathroom* Bedroom 3 - Queen Bed, En Suite Bathroom* Bedroom 4 - Bunk Bed (Twin over Full)* Bathroom 4 - Tub/Shower Combo* Bedroom 5 - Bunk Bed (Twin over Full)* Half Bathroom on Main Level* Laundry Room - Full Size Washer and Dryer* Outdoor Shower, Garden Fountain and Firepit* Complimentary High Speed Wi-Fi* 4 Bikes Included* Sleeps 12Walking Distance to Greenway Station, SeagroveGuest accessGuest have access to all amenities offered with the home!Other things to noteBeach Access - 2 Best Access Points: Ramsgate Beach .5 miles away and Eastern Lake Beach is 0.3 miles away. INITIAL SUPPLIES - UPON ARRIVALPanhandle Getaways furnishes a few essential items for guests to utilize until they can get to the grocery store. Initial Supplies include: Dishwasher soap, small washing machine powder, each bathroom has amenities (like hotel but NOT restocked) shampoo, conditioner, soap bar. One roll of toilet paper in each bathroom & one paper towel roll in the kitchen. All bed linens & towels are provided. We encourage guests to bring beach towels for use at the pool and beach.",
+  "html_description": {
+    "htmlText": "30A pet friendly beach house rental, Under the Palms, located in Santa Rosa Beach, FL by Panhandle Getaways is a 5 bedroom, 4 bathroom vacation complete with all of the conveniences of home. 4 Bikes Included<br /><br /><b>The space</b><br />Bonus - Free Activities Included - Message Us for More Details!<br /><br />FEATURES<br />* 5 Bedrooms/4 Bathrooms/1 Half Bathroom<br />* Pet Friendly<br />* Backyard with Tropical Oasis<br />* Seasonal Outdoor Sauna<br />* Open Air Balconies<br />* Large Living Area - 65\" Smart TV<br />* Fully Equipped Kitchen with Breakfast Bar<br />* Dining Area<br />* Outdoor Seating, Grill and Firepit<br />* Bedroom 1 - King Bed, 45\" Smart TV, En Suite Bathroom<br />* Bedroom 2 - Queen Bed, 35\" Smart TV, En Suite Bathroom<br />* Bedroom 3 - Queen Bed, En Suite Bathroom<br />* Bedroom 4 - Bunk Bed (Twin over Full)<br />* Bathroom 4 - Tub/Shower Combo<br />* Bedroom 5 - Bunk Bed (Twin over Full)<br />* Half Bathroom on Main Level<br />* Laundry Room - Full Size Washer and Dryer<br />* Outdoor Shower, Garden Fountain and Firepit<br />* Complimentary High Speed Wi-Fi<br />* 4 Bikes Included<br />* Sleeps 12<br /><br />Walking Distance to Greenway Station, Seagrove<br /><br /><b>Guest access</b><br />Guest have access to all amenities offered with the home!<br /><br /><b>Other things to note</b><br />Beach Access - 2 Best Access Points: Ramsgate Beach .5 miles away and Eastern Lake Beach is 0.3 miles away. <br /><br />INITIAL SUPPLIES - UPON ARRIVAL<br />Panhandle Getaways furnishes a few essential items for guests to utilize until they can get to the grocery store. Initial Supplies include: Dishwasher soap, small washing machine powder, each bathroom has amenities (like hotel but NOT restocked) shampoo, conditioner, soap bar. One roll of toilet paper in each bathroom & one paper towel roll in the kitchen. All bed linens & towels are provided. We encourage guests to bring beach towels for use at the pool and beach.",
+    "recommendedNumberOfLines": 6
+  },
+  "sub_description": {
+    "title": "Entire home in Santa Rosa Beach, Florida",
+    "items": [
+      "12 guests",
+      "5 bedrooms",
+      "7 beds",
+      "4.5 baths"
+    ]
+  },
+  "location_descriptions": [
+    {
+      "title": "Getting around",
+      "content": "Panhandle Getaways will email/ text you your door code and any necessary gate codes or parking pass instructions 7 days before your arrival. Your door code will become active at 4 PM on your arrival day. If you book within 7 days of your arrival, you might receive this information via text message instead. Please message us with any questions!",
+      "mapMarkerRadiusInMeters": 0
+    }
+  ],
+  "location_subtitle": "Santa Rosa Beach, Florida, United States",
+  "amenities": [
+    {
+      "title": "Bathroom",
+      "values": [
+        {
+          "title": "Hair dryer",
+          "subtitle": "",
+          "icon": "SYSTEM_HAIRDRYER",
+          "available": true
+        },
+        {
+          "title": "Travel Sized shampoo",
+          "subtitle": "",
+          "icon": "SYSTEM_SHAMPOO",
+          "available": true
+        },
+        {
+          "title": "Travel Sized conditioner",
+          "subtitle": "",
+          "icon": "SYSTEM_SHAMPOO",
+          "available": true
+        },
+        {
+          "title": "Travel Sized body soap",
+          "subtitle": "",
+          "icon": "SYSTEM_SOAP",
+          "available": true
+        },
+        {
+          "title": "Outdoor shower",
+          "subtitle": "",
+          "icon": "SYSTEM_SHOWER",
+          "available": true
+        },
+        {
+          "title": "Hot water",
+          "subtitle": "",
+          "icon": "SYSTEM_HOT_WATER",
+          "available": true
+        }
+      ]
+    },
+    {
+      "title": "Bedroom and laundry",
+      "values": [
+        {
+          "title": "Free washer \u2013 In unit",
+          "subtitle": "",
+          "icon": "SYSTEM_WASHER",
+          "available": true
+        },
+        {
+          "title": "Free dryer \u2013 In unit",
+          "subtitle": "",
+          "icon": "SYSTEM_DRYER",
+          "available": true
+        },
+        {
+          "title": "Bed linens",
+          "subtitle": "",
+          "icon": "SYSTEM_BLANKETS",
+          "available": true
+        },
+        {
+          "title": "Iron",
+          "subtitle": "",
+          "icon": "SYSTEM_IRON",
+          "available": true
+        },
+        {
+          "title": "Clothing storage: closet and dresser",
+          "subtitle": "",
+          "icon": "SYSTEM_WARDROBE",
+          "available": true
+        }
+      ]
+    },
+    {
+      "title": "Entertainment",
+      "values": [
+        {
+          "title": "TV",
+          "subtitle": "",
+          "icon": "SYSTEM_TV",
+          "available": true
+        }
+      ]
+    },
+    {
+      "title": "Heating and cooling",
+      "values": [
+        {
+          "title": "Central air conditioning",
+          "subtitle": "",
+          "icon": "SYSTEM_SNOWFLAKE",
+          "available": true
+        },
+        {
+          "title": "Ceiling fan",
+          "subtitle": "",
+          "icon": "SYSTEM_FAN_CEILING",
+          "available": true
+        },
+        {
+          "title": "Central heating",
+          "subtitle": "",
+          "icon": "SYSTEM_THERMOMETER",
+          "available": true
+        }
+      ]
+    },
+    {
+      "title": "Home safety",
+      "values": [
+        {
+          "title": "Smoke alarm",
+          "subtitle": "",
+          "icon": "SYSTEM_DETECTOR_SMOKE",
+          "available": true
+        },
+        {
+          "title": "Carbon monoxide alarm",
+          "subtitle": "",
+          "icon": "SYSTEM_DETECTOR_CO",
+          "available": true
+        },
+        {
+          "title": "Fire extinguisher",
+          "subtitle": "",
+          "icon": "SYSTEM_FIRE_EXTINGUISHER",
+          "available": true
+        }
+      ]
+    },
+    {
+      "title": "Internet and office",
+      "values": [
+        {
+          "title": "Wifi",
+          "subtitle": "",
+          "icon": "SYSTEM_WI_FI",
+          "available": true
+        },
+        {
+          "title": "Dedicated workspace",
+          "subtitle": "",
+          "icon": "SYSTEM_WORKSPACE",
+          "available": true
+        }
+      ]
+    },
+    {
+      "title": "Kitchen and dining",
+      "values": [
+        {
+          "title": "Kitchen",
+          "subtitle": "Space where guests can cook their own meals",
+          "icon": "SYSTEM_COOKING_BASICS",
+          "available": true
+        },
+        {
+          "title": "Refrigerator",
+          "subtitle": "",
+          "icon": "SYSTEM_REFRIGERATOR",
+          "available": true
+        },
+        {
+          "title": "Microwave",
+          "subtitle": "",
+          "icon": "SYSTEM_MICROWAVE",
+          "available": true
+        },
+        {
+          "title": "Cooking basics",
+          "subtitle": "Pots and pans, oil, salt and pepper",
+          "icon": "SYSTEM_COOKING_BASICS",
+          "available": true
+        },
+        {
+          "title": "Dishes and silverware",
+          "subtitle": "Bowls, chopsticks, plates, cups, etc.",
+          "icon": "SYSTEM_DISHES_AND_SILVERWARE",
+          "available": true
+        },
+        {
+          "title": "Freezer",
+          "subtitle": "",
+          "icon": "SYSTEM_REFRIGERATOR",
+          "available": true
+        },
+        {
+          "title": "Dishwasher",
+          "subtitle": "",
+          "icon": "SYSTEM_DISHWASHER",
+          "available": true
+        },
+        {
+          "title": "Stainless steel gas stove",
+          "subtitle": "",
+          "icon": "SYSTEM_STOVE",
+          "available": true
+        },
+        {
+          "title": "Stainless steel single oven",
+          "subtitle": "",
+          "icon": "SYSTEM_OVEN",
+          "available": true
+        },
+        {
+          "title": "Coffee maker",
+          "subtitle": "",
+          "icon": "SYSTEM_COFFEE_MAKER",
+          "available": true
+        },
+        {
+          "title": "Toaster",
+          "subtitle": "",
+          "icon": "SYSTEM_TOASTER",
+          "available": true
+        },
+        {
+          "title": "Baking sheet",
+          "subtitle": "",
+          "icon": "SYSTEM_BAKING_SHEET",
+          "available": true
+        },
+        {
+          "title": "Blender",
+          "subtitle": "",
+          "icon": "SYSTEM_BLENDER",
+          "available": true
+        },
+        {
+          "title": "Dining table",
+          "subtitle": "",
+          "icon": "SYSTEM_DINING_TABLE",
+          "available": true
+        }
+      ]
+    },
+    {
+      "title": "Outdoor",
+      "values": [
+        {
+          "title": "Private patio or balcony",
+          "subtitle": "",
+          "icon": "SYSTEM_PATIO_BALCONY",
+          "available": true
+        },
+        {
+          "title": "Backyard",
+          "subtitle": "An open space on the property usually covered in grass",
+          "icon": "SYSTEM_FLOWER",
+          "available": true
+        },
+        {
+          "title": "Fire pit",
+          "subtitle": "",
+          "icon": "SYSTEM_FIREPIT",
+          "available": true
+        },
+        {
+          "title": "Outdoor furniture",
+          "subtitle": "",
+          "icon": "SYSTEM_ROOFTOP_DECK",
+          "available": true
+        },
+        {
+          "title": "Private BBQ grill: gas",
+          "subtitle": "",
+          "icon": "SYSTEM_GRILL",
+          "available": true
+        }
+      ]
+    },
+    {
+      "title": "Parking and facilities",
+      "values": [
+        {
+          "title": "Shared outdoor pool",
+          "subtitle": "",
+          "icon": "SYSTEM_POOL",
+          "available": true
+        },
+        {
+          "title": "Private sauna",
+          "subtitle": "",
+          "icon": "SYSTEM_SAUNA",
+          "available": true
+        }
+      ]
+    },
+    {
+      "title": "Services",
+      "values": [
+        {
+          "title": "Pets allowed",
+          "subtitle": "Assistance animals are always allowed",
+          "icon": "SYSTEM_PETS",
+          "available": true
+        },
+        {
+          "title": "Self check-in",
+          "subtitle": "",
+          "icon": "SYSTEM_KEY",
+          "available": true
+        },
+        {
+          "title": "Keypad",
+          "subtitle": "Check yourself into the home with a door code",
+          "icon": "SYSTEM_BUZZER",
+          "available": true
+        }
+      ]
+    },
+    {
+      "title": "Not included",
+      "values": [
+        {
+          "title": "Essentials",
+          "subtitle": "",
+          "icon": "SYSTEM_NO_ESSENTIALS",
+          "available": false
+        },
+        {
+          "title": "Private entrance",
+          "subtitle": "",
+          "icon": "SYSTEM_NO_PRIVATE_ENTRANCE",
+          "available": false
+        }
+      ]
+    }
+  ],
+  "house_rules": {
+    "additional": null,
+    "general": [
+      {
+        "title": "Checking in and out",
+        "values": [
+          {
+            "title": "Check-in: 4:00\u202fPM - 8:00\u202fPM",
+            "icon": "SYSTEM_CLOCK",
+            "additionalInfo": null
+          },
+          {
+            "title": "Checkout before 10:00\u202fAM",
+            "icon": "SYSTEM_CLOCK",
+            "additionalInfo": null
+          },
+          {
+            "title": "Self check-in with keypad",
+            "icon": "SYSTEM_CHECK_IN",
+            "additionalInfo": null
+          }
+        ]
+      },
+      {
+        "title": "During your stay",
+        "values": [
+          {
+            "title": "12 guests maximum",
+            "icon": "SYSTEM_FAMILY",
+            "additionalInfo": null
+          },
+          {
+            "title": "Pets allowed",
+            "icon": "SYSTEM_PETS",
+            "additionalInfo": null
+          },
+          {
+            "title": "No parties or events",
+            "icon": "SYSTEM_NO_EVENTS",
+            "additionalInfo": null
+          },
+          {
+            "title": "No commercial photography",
+            "icon": "SYSTEM_NO_CAMERA",
+            "additionalInfo": null
+          },
+          {
+            "title": "No smoking",
+            "icon": "SYSTEM_SMOKING_NOT_ALLOWED",
+            "additionalInfo": null
+          },
+          {
+            "title": "Additional rules",
+            "icon": "SYSTEM_CLIPBOARD",
+            "additionalInfo": null
+          }
+        ]
+      }
+    ]
+  },
+  "location": {
+    "lat": null,
+    "lng": null,
+    "address": "",
+    "city": "",
+    "country": "",
+    "full_location": {}
+  },
+  "photos": [
+    "{'caption': 'Kitchen with Breakfast Bar', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/b58870e6-cba8-4e39-abb5-4b5470dfb142.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Kitchen', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/4fd9680f-e1c5-4b3e-98a0-26773aaa2743.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Kitchen', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/4ac27fc1-c0ae-441d-bcf6-c4ed93f927b5.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Kitchen', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/3108941c-5772-473b-b6a5-a6ccf89a3c54.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Kitchen', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/a8fd6ff2-6e1d-4f4c-82a8-e959570267c4.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Kitchen', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/de758161-9ff2-4813-9918-e9be7f22168b.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Main Bedroom', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/ab5a2f04-32fc-48bf-865a-f637d6db2db2.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Main Bedroom with Balcony Access', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/df82eb35-61d8-47f8-ac99-b17c260550ea.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Main Bedroom', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/6ace2fc4-40b9-4830-8657-b91d6d69468b.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bedroom 2', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/a143db26-4e2b-4aad-a85d-d6eed9b147c9.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bedroom 2', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/04a11b1e-38b6-43e0-a486-d439b9c4901e.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bedroom 3', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/37c3e7e2-1156-4880-a573-eab60a07d2f0.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bedroom 3 with Balcony Access', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/78d1b395-355b-41a4-acc2-5e2bc2b87f72.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bedroom 4', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/a9cc5473-3469-4539-b2c6-bbef03174368.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bedroom 4', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/5b9b4276-5072-46db-ac2a-7ebd523d0128.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bedroom 5', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/9b3a72fe-3334-4fe0-9d32-1eef901c4fd9.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bedroom 5', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/58c156bd-84ad-4f4a-adf6-41b3367dfe7d.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'In Suite Bathroom', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/22ec4cf6-edea-464e-93f8-1bae5d8d46c7.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'In Suite Bathroom', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/2ebfacf4-369d-4830-b33f-e555c4339162.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bathroom 2', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/14d816dc-f275-43f1-beea-f2d68e6673c3.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bathroom 3', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/920c20f3-f93d-491c-b802-68e6a001b2c7.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bathroom 4', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/c544be26-47b9-4a7d-b767-119e3d36f731.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Guest Bathroom', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/f4c3ba96-3ec4-4797-8b57-dfa01c78a9bf.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': '30A Beach House - Under The Palms', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/07e13064-4890-4a50-bddb-079b009b83da.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': '30A Beach House - Under The Palms', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/09ab615f-d5fb-4eb8-ba9f-82767c912b2e.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Living Area', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/8e16c8ee-2dd7-48a2-90c3-6bd227483b7f.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Aerial View', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/4fa298c4-605e-4b27-919a-0d52ba28e86e.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Living Area', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/150b445d-e601-44cd-b71d-7badd341669b.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Living Area', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/cbae8ee9-3367-48fb-b1ec-f332d660d56a.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Living Area', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/04bd92fd-2c65-498e-82b5-02bc7d066724.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Living Area', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/1102b264-3c23-4a6b-b78e-3f2c7c9f5d95.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Dining Area', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/dfad7075-e68c-4405-be47-a44a9a527c01.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Dining Area', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/fdd359bb-29db-452c-ab60-3b4b1f97560d.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Dining Area', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/3e39a808-908b-485a-bfe4-a60c4d36ed85.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Balcony', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/8e8925ce-be97-4b11-900f-81d4735a0e65.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Balcony', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/c9d822fc-d4ac-4bf9-ae8a-64092fecf796.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Laundry Room', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/bfd63084-deca-4129-b0c8-7b8e6d993921.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Entryway', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/14b47a0f-81a6-411d-8eff-cc8488f84d40.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Entryway', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/7aa8f236-1801-4b22-b791-27fa8ca58f81.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Balcony', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/630cdb5c-5936-4621-88bb-dca27e641d4a.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Balcony', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/0a3b0da6-d325-45ff-8638-28dc47bd03a5.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Deck', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/39bfa76d-72df-423c-a0e5-43977fd692f1.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Backyard', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/e6e050a8-217b-486d-9d5c-27b8548d2989.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Backyard', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/997db132-dca0-4dad-a2aa-f23ed06aaba6.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Firepit ', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/d70e2cfd-8377-438d-84d9-1562239b3687.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Firepit ', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/9b4843f8-a094-48bd-b292-c960f3644625.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Outdoor Shower', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/221988f4-7437-4f35-8091-11f7e755e804.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Under the Palms Outdoor Sauna', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/e3b39b59-99c6-4601-8835-da59ee9b9e65.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Bikes Included', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/ba57e3b8-16ea-4510-9b23-7dfc554c9611.jpeg', 'orientation': 'LANDSCAPE'}",
+    "{'caption': 'Front Porch', 'imageUrl': 'https://a0.muscache.com/im/pictures/prohost-api/Hosting-1302891853935819700/original/4963ccc7-0ee1-4d9d-9c3e-e48f65fb2c6d.jpeg', 'orientation': 'LANDSCAPE'}"
+  ],
+  "host": {
+    "id": "42579557",
+    "name": "Panhandle Getaways",
+    "profileImage": "https://a0.muscache.com/im/pictures/user/User-42579557/original/627c63a6-d115-4be9-9715-fe3cfd8fb2e7.png",
+    "isSuperHost": false,
+    "isVerified": true,
+    "highlights": [
+      "Speaks English",
+      "Lives in Panama City Beach, Florida"
+    ],
+    "about": "Panhandle Getaways offers over 900 vacation rentals along the Panhandle of Florida. Our vacation rentals along 30A, Destin, Ft. Walton Beach, and Panama City Beach, Florida provide the perfect vacation spot for your next vacation. Panhandle Getaways features a variety of property types, which allows us to offer something for everyone. We have been in business for more than 30 years, Panhandle Getaways is a name you can trust.",
+    "ratingCount": 5300,
+    "ratingAverage": 4.47,
+    "hostDetails": [
+      "Response rate: 95%",
+      "Responds within an hour"
+    ],
+    "timeAsHost": {
+      "months": 11,
+      "years": 9
+    }
+  },
+  "property_type": "Entire home",
+  "room_type": "Entire home/apt",
+  "rating": {
+    "accuracy": 4.67,
+    "checking": 4.67,
+    "cleanliness": 5,
+    "communication": 5,
+    "location": 5,
+    "value": 4.67,
+    "guestSatisfaction": 4.67,
+    "reviewsCount": 3
+  },
+  "price": {
+    "label": "To get prices, specify check-in and check-out date in the input. Price will be returned only if the accommodation is available for the selected dates."
+  },
+  "highlights": [
+    {
+      "title": "Your very own spa",
+      "subtitle": "Relax with the outdoor shower and sauna.",
+      "icon": "SYSTEM_JACUZZI",
+      "type": "LISTING_SPA_AMENITY"
+    },
+    {
+      "title": "Self check-in",
+      "subtitle": "Check yourself in with the keypad.",
+      "icon": "SYSTEM_CHECK_IN",
+      "type": "LISTING_SELF_CHECKIN"
+    },
+    {
+      "title": "Calm and convenient location",
+      "subtitle": "This area is easy to get around.",
+      "icon": "SYSTEM_LOCATION",
+      "type": "LISTING_REVIEW_AREA_VIBES"
+    }
+  ],
+  "breadcrumbs": [
+    {
+      "linkRoute": "/santa-rosa-beach-fl/stays",
+      "linkText": "Santa Rosa Beach",
+      "searchText": "Santa Rosa Beach, FL"
+    },
+    {
+      "linkRoute": "/s/homes",
+      "linkText": "Stays",
+      "searchText": ""
+    },
+    {
+      "linkRoute": "/",
+      "linkText": "Airbnb",
+      "searchText": ""
+    }
+  ],
+  "combined_description": "30A pet friendly beach house rental, Under the Palms, located in Santa Rosa Beach, FL by Panhandle Getaways is a 5 bedroom, 4 bathroom vacation complete with all of the conveniences of home. 4 Bikes IncludedThe spaceBonus - Free Activities Included - Message Us for More Details!FEATURES* 5 Bedrooms/4 Bathrooms/1 Half Bathroom* Pet Friendly* Backyard with Tropical Oasis* Seasonal Outdoor Sauna* Open Air Balconies* Large Living Area - 65\" Smart TV* Fully Equipped Kitchen with Breakfast Bar* Dining Area* Outdoor Seating, Grill and Firepit* Bedroom 1 - King Bed, 45\" Smart TV, En Suite Bathroom* Bedroom 2 - Queen Bed, 35\" Smart TV, En Suite Bathroom* Bedroom 3 - Queen Bed, En Suite Bathroom* Bedroom 4 - Bunk Bed (Twin over Full)* Bathroom 4 - Tub/Shower Combo* Bedroom 5 - Bunk Bed (Twin over Full)* Half Bathroom on Main Level* Laundry Room - Full Size Washer and Dryer* Outdoor Shower, Garden Fountain and Firepit* Complimentary High Speed Wi-Fi* 4 Bikes Included* Sleeps 12Walking Distance to Greenway Station, SeagroveGuest accessGuest have access to all amenities offered with the home!Other things to noteBeach Access - 2 Best Access Points: Ramsgate Beach .5 miles away and Eastern Lake Beach is 0.3 miles away. INITIAL SUPPLIES - UPON ARRIVALPanhandle Getaways furnishes a few essential items for guests to utilize until they can get to the grocery store. Initial Supplies include: Dishwasher soap, small washing machine powder, each bathroom has amenities (like hotel but NOT restocked) shampoo, conditioner, soap bar. One roll of toilet paper in each bathroom & one paper towel roll in the kitchen. All bed linens & towels are provided. We encourage guests to bring beach towels for use at the pool and beach.\n\n{'htmlText': '30A pet friendly beach house rental, Under the Palms, located in Santa Rosa Beach, FL by Panhandle Getaways is a 5 bedroom, 4 bathroom vacation complete with all of the conveniences of home. 4 Bikes Included<br /><br /><b>The space</b><br />Bonus - Free Activities Included - Message Us for More Details!<br /><br />FEATURES<br />* 5 Bedrooms/4 Bathrooms/1 Half Bathroom<br />* Pet Friendly<br />* Backyard with Tropical Oasis<br />* Seasonal Outdoor Sauna<br />* Open Air Balconies<br />* Large Living Area - 65\" Smart TV<br />* Fully Equipped Kitchen with Breakfast Bar<br />* Dining Area<br />* Outdoor Seating, Grill and Firepit<br />* Bedroom 1 - King Bed, 45\" Smart TV, En Suite Bathroom<br />* Bedroom 2 - Queen Bed, 35\" Smart TV, En Suite Bathroom<br />* Bedroom 3 - Queen Bed, En Suite Bathroom<br />* Bedroom 4 - Bunk Bed (Twin over Full)<br />* Bathroom 4 - Tub/Shower Combo<br />* Bedroom 5 - Bunk Bed (Twin over Full)<br />* Half Bathroom on Main Level<br />* Laundry Room - Full Size Washer and Dryer<br />* Outdoor Shower, Garden Fountain and Firepit<br />* Complimentary High Speed Wi-Fi<br />* 4 Bikes Included<br />* Sleeps 12<br /><br />Walking Distance to Greenway Station, Seagrove<br /><br /><b>Guest access</b><br />Guest have access to all amenities offered with the home!<br /><br /><b>Other things to note</b><br />Beach Access - 2 Best Access Points: Ramsgate Beach .5 miles away and Eastern Lake Beach is 0.3 miles away. <br /><br />INITIAL SUPPLIES - UPON ARRIVAL<br />Panhandle Getaways furnishes a few essential items for guests to utilize until they can get to the grocery store. Initial Supplies include: Dishwasher soap, small washing machine powder, each bathroom has amenities (like hotel but NOT restocked) shampoo, conditioner, soap bar. One roll of toilet paper in each bathroom & one paper towel roll in the kitchen. All bed linens & towels are provided. We encourage guests to bring beach towels for use at the pool and beach.', 'recommendedNumberOfLines': 6}\n\n{'title': 'Entire home in Santa Rosa Beach, Florida', 'items': ['12 guests', '5 bedrooms', '7 beds', '4.5 baths']}\n\nSanta Rosa Beach, Florida, United States\n\n{'title': 'Getting around', 'content': 'Panhandle Getaways will email/ text you your door code and any necessary gate codes or parking pass instructions 7 days before your arrival. Your door code will become active at 4 PM on your arrival day. If you book within 7 days of your arrival, you might receive this information via text message instead. Please message us with any questions!', 'mapMarkerRadiusInMeters': 0}\n\n{'title': 'Your very own spa', 'subtitle': 'Relax with the outdoor shower and sauna.', 'icon': 'SYSTEM_JACUZZI', 'type': 'LISTING_SPA_AMENITY'}\n\n{'title': 'Self check-in', 'subtitle': 'Check yourself in with the keypad.', 'icon': 'SYSTEM_CHECK_IN', 'type': 'LISTING_SELF_CHECKIN'}\n\n{'title': 'Calm and convenient location', 'subtitle': 'This area is easy to get around.', 'icon': 'SYSTEM_LOCATION', 'type': 'LISTING_REVIEW_AREA_VIBES'}"
+}

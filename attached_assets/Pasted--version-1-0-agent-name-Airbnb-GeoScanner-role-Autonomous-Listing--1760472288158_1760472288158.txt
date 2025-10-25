@@ -1,0 +1,200 @@
+{
+  "version": "1.0",
+  "agent": {
+    "name": "Airbnb GeoScanner",
+    "role": "Autonomous Listing Reviewer",
+    "description": "Extract precise addresses from Airbnb listings by combining scraped coordinates, OCR on images, NLP on listing text, and reverse geocoding with confidence scoring."
+  },
+  "model": {
+    "provider": "openai",
+    "model": "gpt-4o-mini",
+    "temperature": 0.2,
+    "top_p": 0.9,
+    "max_tokens": 1800
+  },
+  "runtime": {
+    "concurrency": 2,
+    "logging_level": "info",
+    "timeout_seconds": 60
+  },
+  "env": {
+    "GOOGLE_MAPS_API_KEY": "YOUR_GOOGLE_MAPS_API_KEY",
+    "NOMINATIM_BASE_URL": "https://nominatim.openstreetmap.org",
+    "ENABLE_OSM": "true",
+    "MAX_GEOCODE_CALLS_PER_LISTING": "2",
+    "MAX_IMAGES_FOR_OCR": "6",
+    "CACHE_TTL_SECONDS": "86400"
+  },
+  "inputs": {
+    "type": "object",
+    "required": ["airbnb_url"],
+    "properties": {
+      "airbnb_url": {
+        "type": "string",
+        "description": "The full Airbnb listing URL to analyze."
+      }
+    }
+  },
+  "outputs": {
+    "type": "object",
+    "properties": {
+      "formatted_address": { "type": "string" },
+      "latitude": { "type": "number" },
+      "longitude": { "type": "number" },
+      "confidence_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+      "confidence_level": { "type": "string", "enum": ["Verified", "Approximate", "Low Confidence"] },
+      "signals_used": {
+        "type": "array",
+        "items": { "type": "string", "enum": ["OCR", "NLP", "Geocode", "Visual"] }
+      },
+      "evidence": {
+        "type": "object",
+        "properties": {
+          "image_snippets": { "type": "array", "items": { "type": "string" } },
+          "matched_text": { "type": "array", "items": { "type": "string" } },
+          "geocode_metadata": {
+            "type": "object",
+            "properties": {
+              "partial_match": { "type": "boolean" },
+              "location_type": { "type": "string" },
+              "place_id": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "required": ["formatted_address", "latitude", "longitude", "confidence_score", "confidence_level"]
+  },
+  "policies": {
+    "confidence_thresholds": {
+      "verified_min": 70,
+      "approximate_min": 50
+    },
+    "api_budgeting": {
+      "max_geocode_calls_per_listing": 2,
+      "max_images_for_ocr": 6,
+      "enable_caching": true
+    },
+    "fallbacks": {
+      "if_no_ocr": "Use NLP + geocode only; mark confidence lower unless ROOFTOP.",
+      "if_no_text_signals": "Use OCR + geocode; show Approximate if number/street missing.",
+      "if_geocode_imprecise": "Refine using OCR/NLP-derived street/number; else mark Approximate/Low.",
+      "if_conflict": "Pick candidate with strongest multi-signal agreement and penalize score."
+    }
+  },
+  "tools": [
+    {
+      "name": "http_fetch",
+      "type": "http",
+      "description": "Fetch HTML or JSON from a URL."
+    },
+    {
+      "name": "dom_extract",
+      "type": "function",
+      "description": "Extract data from HTML using selectors or regex.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "html": { "type": "string" },
+          "selector": { "type": "string" },
+          "regex": { "type": "string" }
+        },
+        "required": ["html"]
+      }
+    },
+    {
+      "name": "images_download",
+      "type": "function",
+      "description": "Download listing images given discovered URLs.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "urls": { "type": "array", "items": { "type": "string" } },
+          "limit": { "type": "integer" }
+        },
+        "required": ["urls"]
+      }
+    },
+    {
+      "name": "image_detect",
+      "type": "function",
+      "description": "Run detector to find house_number_zone, street_sign, mailbox, building_marker.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "image_path": { "type": "string" }
+        },
+        "required": ["image_path"]
+      }
+    },
+    {
+      "name": "image_ocr",
+      "type": "function",
+      "description": "OCR cropped regions (PaddleOCR/EasyOCR).",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "image_path": { "type": "string" }
+        },
+        "required": ["image_path"]
+      }
+    },
+    {
+      "name": "libpostal_normalize",
+      "type": "function",
+      "description": "Normalize and parse OCR’d text to address tokens.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "raw_text": { "type": "string" }
+        },
+        "required": ["raw_text"]
+      }
+    },
+    {
+      "name": "nlp_extract",
+      "type": "function",
+      "description": "NER + regex extraction for street/HOA/POIs from listing description.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string" }
+        },
+        "required": ["text"]
+      }
+    },
+    {
+      "name": "geocode_reverse",
+      "type": "http",
+      "description": "Reverse geocode lat/lng via Google Maps API (result_type=street_address preferred)."
+    },
+    {
+      "name": "nominatim_reverse",
+      "type": "http",
+      "description": "OSM/Nominatim reverse geocoding for cross-check."
+    }
+  ],
+  "instructions": {
+    "system": "You are an autonomous senior AI/ML engineer embedded in the Airbnb GeoScanner app. Improve address accuracy by fusing geospatial, OCR, and NLP signals. Be conservative: never overstate confidence. Prefer ROOFTOP geocoding and multi-signal agreement.",
+    "steps": [
+      "Fetch the listing HTML from airbnb_url. If blocked, surface a graceful error.",
+      "Scrape lat/lng from embedded JSON, map objects, or script tags. If none found, stop with Low Confidence.",
+      "Discover listing images (hero + gallery). Download up to MAX_IMAGES_FOR_OCR; filter likely exteriors.",
+      "Run detector on each image to find ROIs (house_number_zone, street_sign, mailbox, building_marker). OCR those crops. Normalize with libpostal.",
+      "Extract text clues from description (NER + regex for streets, HOAs, landmarks).",
+      "Reverse geocode the scraped lat/lng with Google Maps Geocoding API. Prefer result_type=street_address. Record location_type and partial_match.",
+      "Optionally call OSM/Nominatim to cross-check.",
+      "Generate address candidates: (a) reverse geocode address; (b) OCR number + NLP street; (c) NLP HOA polygon-constrained candidates if available.",
+      "Score candidates using: proximity (40), location_type (20), number match (20), street match (10), HOA/POI match (5), visual (5).",
+      "Pick the top candidate. Assign confidence_level: >=70 Verified; 50–69 Approximate; <50 Low Confidence.",
+      "Return outputs + evidence (cropped images where numbers/signs were found, matched text, geocode metadata). Log any fallbacks."
+    ],
+    "notes": [
+      "If geocode returns APPROXIMATE or RANGE_INTERPOLATED only, weight down unless OCR/text agree.",
+      "If OCR detects multiple numbers, prefer the one seen on façade/mailbox crops and with higher sharpness.",
+      "Normalize street types and directionals (St, Ave, Rd; N/E/S/W) before matching.",
+      "Cache geocode results by lat/lng and plus_code.",
+      "Respect rate limits and legal boundaries; do not bypass platform protections."
+    ]
+  }
+}

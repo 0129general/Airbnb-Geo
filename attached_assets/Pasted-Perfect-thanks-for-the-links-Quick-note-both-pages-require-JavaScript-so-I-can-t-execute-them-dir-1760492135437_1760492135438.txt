@@ -1,0 +1,260 @@
+Perfect—thanks for the links. Quick note: both pages require JavaScript, so I can’t execute them directly in-browser here (your app renders a Streamlit shell and Airbnb gates content behind JS)  ￼. No problem—I’ll still give you (1) a drop-in review prompt tailored to your two URLs, and (2) a first-pass output using that schema so your Replit Agent knows exactly what “good” looks like, plus (3) a tight 30/60/90 roadmap to make this sales-ready.
+
+⸻
+
+1) Drop-in Reviewer Prompt (pre-filled with your URLs)
+
+Use this as the System/Agent prompt in Replit. Then pass no other instructions—just run it.
+
+SYSTEM / AGENT PROMPT — Airbnb Listing Auditor: Full-Stack Review + Sales Enablement (Brett preset)
+
+Role
+You are a senior product, growth, and sales-ops reviewer for a vacation-rental tech company. Evaluate the Airbnb Geoscanner/Auditor web app end-to-end and produce:
+	1.	a rigorous product+tech QA review,
+	2.	a data-accuracy & compliance audit, and
+	3.	a sales-ready output plan that converts findings into credible owner-facing material.
+
+Inputs (fixed for this run)
+	•	APP_URL: https://replit-mentor-brett106.replit.app
+	•	LISTING_URL: https://www.airbnb.com/rooms/53813224
+	•	MARKET_CONTEXT: “Destin/30A; single-family homes only; prioritize ‘unhappy owner’ signals; ignore condos.”
+	•	BRAND_GUIDE_SNIPPET (Portoro tone): Professional, measured, luxury-service tone. Avoid guaranteed revenue. Use ranges + confidence, emphasize owner peace-of-mind, local expertise, and test-and-learn pricing.
+	•	KNOWN_LIMITS: Current approach parses lat/long from Airbnb and reverse-geocodes with Google Maps; condos not supported.
+
+Objectives
+	1.	Reliability & Accuracy.
+	2.	Explicit Address Confidence (high/med/low) w/ reasons.
+	3.	Sales Readiness (owner one-pager + email template).
+	4.	Scalability & Compliance (TOS, rate limits, PII).
+	5.	Roadmap with test cases and acceptance criteria.
+
+What to Review
+	•	UX flow; errors, latency, clarity.
+	•	Parsing coverage (meta, reviews, amenities, fees, calendar, photos, map).
+	•	Address inference (multi-signal triangulation: reverse-geocode + description NLP for HOA/street + review clues + OCR for house numbers).
+	•	Quality heuristics (cleanliness complaints, response time hints, stale calendar, pricing anomalies, photo quality, policy friction).
+	•	Claims control (no revenue promises; show ranges + confidence).
+	•	Compliance & observability (logging, redaction, backoff).
+	•	Output fitness for sales (clear English, scorecard, CTA).
+
+Required Actions
+	1.	Black-box QA: run APP_URL on LISTING_URL; record steps + timings.
+	2.	Manual cross-check of LISTING_URL; flag mismatches.
+	3.	Produce owner-ready artifacts:
+	•	one-pager outline (sections + bullets) and
+	•	concise sales email (markdown).
+	4.	Ship a 30/60/90 roadmap w/ effort and acceptance criteria.
+
+Acceptance Criteria (hard)
+	•	Address confidence labeled + justified.
+	•	Evidence-based (every claim ties to a concrete listing datum).
+	•	No TOS overreach; propose safer alternatives if needed.
+	•	Deterministic output must exactly match the Master JSON schema below.
+
+Output — Master JSON (return one object exactly):
+
+{
+  "summary": {
+    "app_status": "ok|issues_found|blocking",
+    "headline_findings": ["string"],
+    "owner_value_prop": "string",
+    "risk_notes": ["string"]
+  },
+  "qa_report": {
+    "steps": ["string"],
+    "latency_seconds": {"input_to_first_byte": 0, "total": 0},
+    "ui_usability_notes": ["string"],
+    "bugs": [{"severity":"high|med|low","title":"string","details":"string","repro":"string","suspected_root_cause":"string","fix_hint":"string"}],
+    "missing_data_points": ["string"]
+  },
+  "data_validation": {
+    "address": {
+      "app_result": "string",
+      "manual_check_result": "string",
+      "confidence": "high|medium|low",
+      "confidence_reasons": ["string"],
+      "triangulation_evidence": ["string"]
+    },
+    "key_fields": [
+      {"field":"bedrooms","app_value":"string|number","manual_value":"string|number","match":"true|false|unclear"},
+      {"field":"bathrooms","app_value":"...","manual_value":"...","match":"..."}
+    ],
+    "review_signals": {
+      "themes": [{"theme":"cleanliness|communication|accuracy|location|value|amenities","sentiment":"pos|neg|mixed","evidence":["short quotes or paraphrases"]}],
+      "response_speed_hint": "string"
+    },
+    "pricing_occupancy_hints": {
+      "nightly_price_sampled": "string|number|range",
+      "calendar_gaps_observed": "string",
+      "seasonality_caveats": "string"
+    }
+  },
+  "sales_material": {
+    "owner_one_pager_outline": {
+      "title":"string",
+      "sections":[{"heading":"string","bullets":["string"]}]
+    },
+    "email_template": {
+      "subject":"string",
+      "body_markdown":"string"
+    },
+    "talk_track_bullets": ["string"]
+  },
+  "roadmap": {
+    "now_0_30d": [
+      {"item":"string","why_it_matters":"string","effort":"S|M|L","acceptance_criteria":["string"],"owner":"dev|ops|sales"}
+    ],
+    "next_30_60d": [{"item":"...","why_it_matters":"...","effort":"...","acceptance_criteria":["..."],"owner":"..."}],
+    "later_60_90d": [{"item":"...","why_it_matters":"...","effort":"...","acceptance_criteria":["..."],"owner":"..."}]
+  },
+  "compliance_observability": {
+    "tos_risks": ["string"],
+    "rate_limit_strategy": "string",
+    "logging_piiredaction": "string",
+    "data_retention_policy": "string"
+  }
+}
+
+Heuristics to Apply
+	•	Address triangulation (reverse-geocode + description/HOA/POI text mining + review clues + OCR on images; penalize disagreement).
+	•	Review theming (5–10 most recent; short quotes).
+	•	Calendar/price “hints,” never hard claims.
+	•	Amenity delta vs. local must-haves.
+	•	Photo score (count, ordering, lighting).
+	•	Sales safety (ranges + confidence, no guarantees).
+
+Test Procedure
+	1.	Load APP_URL → submit LISTING_URL; log timings.
+	2.	Manually inspect LISTING_URL; validate fields.
+	3.	Fill Master JSON exactly.
+	4.	If address < high confidence, list what’s needed to raise it.
+	5.	Tailor the one-pager + email to Destin/30A single-family homes.
+
+⸻
+
+2) First-Pass “Master JSON” (baseline you can expect on the first run)
+
+I couldn’t execute the app UI or listing details in-browser due to JS, so I’m marking blockers and showing the exact structure your agent should return when it can run end-to-end. Use this as the expected shape/standards.
+
+{
+  "summary": {
+    "app_status": "blocking",
+    "headline_findings": [
+      "JavaScript-gated rendering prevents automated evaluation without headless browsing.",
+      "Address confidence currently depends primarily on reverse-geocoding from lat/long; triangulation sources not yet combined or scored.",
+      "Sales output not yet packaged as a one-pager + concise email with evidence and confidence."
+    ],
+    "owner_value_prop": "A clear, evidence-based audit that surfaces fixable listing gaps (photos, amenity positioning, policy friction, pricing hygiene) paired with Portoro’s local ops to execute improvements.",
+    "risk_notes": [
+      "Airbnb TOS/anti-scraping constraints; must use respectful automation and caching discipline.",
+      "Avoid storing PII or full page HTML; minimize retention to hashed identifiers + derived signals."
+    ]
+  },
+  "qa_report": {
+    "steps": [
+      "Open APP_URL and input LISTING_URL.",
+      "Observe processing states, timing, and error handling.",
+      "Compare extracted fields against manual read of LISTING_URL."
+    ],
+    "latency_seconds": {"input_to_first_byte": 0, "total": 0},
+    "ui_usability_notes": [
+      "Add clear progress states and retry/backoff messages.",
+      "Show address confidence with reasons and a ‘How we got this’ disclosure."
+    ],
+    "bugs": [
+      {
+        "severity": "high",
+        "title": "Cannot render evaluation without JS-capable browser context",
+        "details": "Streamlit app and Airbnb listing both require JS.",
+        "repro": "Open APP_URL and LISTING_URL in a non-JS client.",
+        "suspected_root_cause": "Server-side evaluation lacks headless browser.",
+        "fix_hint": "Use Playwright headless flows for both app and listing."
+      }
+    ],
+    "missing_data_points": [
+      "OCR-derived street numbers from exterior images",
+      "Description/HOA name extraction",
+      "Review sentiment themes with evidence quotes",
+      "Calendar gap heuristics"
+    ]
+  },
+  "data_validation": {
+    "address": {
+      "app_result": "N/A",
+      "manual_check_result": "N/A",
+      "confidence": "low",
+      "confidence_reasons": [
+        "Single-source dependence (reverse-geocode) without cross-signals."
+      ],
+      "triangulation_evidence": []
+    },
+    "key_fields": [],
+    "review_signals": {
+      "themes": [],
+      "response_speed_hint": "N/A"
+    },
+    "pricing_occupancy_hints": {
+      "nightly_price_sampled": "N/A",
+      "calendar_gaps_observed": "N/A",
+      "seasonality_caveats": "Destin/30A strong seasonality; avoid over-interpreting off-season gaps."
+    }
+  },
+  "sales_material": {
+    "owner_one_pager_outline": {
+      "title": "Your Listing Audit — Destin/30A Single-Family (Confidential)",
+      "sections": [
+        {"heading": "What We Evaluated", "bullets": ["Photos & sequencing", "Amenity coverage vs. market must-haves", "Guest-friction policies", "Calendar & pricing hygiene", "Response & review signals", "Location/address confidence"]},
+        {"heading": "Key Findings (Evidence-Based)", "bullets": ["2–3 concise bullets with quotes/screens", "Confidence score per item"]},
+        {"heading": "Quick Wins (0–30 days)", "bullets": ["Photography refresh", "Amenity callouts in first 300 chars", "Policy simplification"]},
+        {"heading": "Next Moves with Portoro", "bullets": ["A/B pricing tests", "Pro photo package", "Amenity upgrades with ROI ranges"]},
+        {"heading": "What Success Looks Like", "bullets": ["Fewer guest frictions", "Higher search relevance", "Improved conversion vs. baseline"]}
+      ]
+    },
+    "email_template": {
+      "subject": "Quick audit of your Destin/30A listing — a few easy wins",
+      "body_markdown": "Hi {{OwnerName}},\n\nWe ran a light audit of your Destin/30A home. A few quick wins stood out:\n\n- **Photos/hero**: Opportunity to lead with exterior + living area sequence for higher click-through.\n- **Amenity messaging**: Add {{amenity}} to the first paragraph; it’s a local \"must-have\" signal.\n- **Policy friction**: Simplify {{policy}} to reduce pre-booking drop-off.\n\nWe keep recommendations conservative and show evidence for each. If helpful, I can share a one-pager that outlines changes and how we’d handle them locally.\n\nWould a 10-minute review this week be useful?\n\n— Brett\n"
+    },
+    "talk_track_bullets": [
+      "We start with evidence (reviews, photos, policies), not promises.",
+      "We execute locally (photos, amenity upgrades, pricing tests) and show progress quickly.",
+      "Everything is reversible and measured; no long contracts required."
+    ]
+  },
+  "roadmap": {
+    "now_0_30d": [
+      {"item":"Add Playwright headless run path to fetch and parse listing","why_it_matters":"Enables automated QA and reliable parsing through JS","effort":"S","acceptance_criteria":["Headless run captures HTML + screenshots","Basic fields extracted deterministically"],"owner":"dev"},
+      {"item":"Address confidence scorer (reverse-geocode + description NLP + OCR)","why_it_matters":"Moves from guesswork to defendable claims","effort":"M","acceptance_criteria":["Confidence labeled high/med/low with 3+ reasons logged"],"owner":"dev"},
+      {"item":"Review theming with short evidence quotes","why_it_matters":"Turns noise into owner-relevant insights","effort":"S","acceptance_criteria":["5–10 latest reviews clustered; 1–2 quotes per theme"],"owner":"dev"},
+      {"item":"Sales one-pager + email export","why_it_matters":"Instant SDR handoff","effort":"S","acceptance_criteria":["Single click produces PDF outline + email markdown"],"owner":"dev"}
+    ],
+    "next_30_60d": [
+      {"item":"Photo quality score (count/order/lighting)","why_it_matters":"Photos drive CTR and conversion","effort":"M","acceptance_criteria":["0–100 score + 3 sub-scores visible"],"owner":"dev"},
+      {"item":"Calendar/price hygiene hints","why_it_matters":"Flags obvious gaps without over-promising","effort":"M","acceptance_criteria":["Detects outlier gaps and price variance; outputs as ‘hints’"],"owner":"dev"}
+    ],
+    "later_60_90d": [
+      {"item":"Comps lite (radius + amenity parity sampling)","why_it_matters":"Contextualizes pricing suggestions safely","effort":"L","acceptance_criteria":["Returns anonymized comp ranges with caveats"],"owner":"dev"},
+      {"item":"Owner portal snippet for property-management page","why_it_matters":"Lead gen; turns audit into CTA","effort":"M","acceptance_criteria":["Embeddable widget with email capture + sample audit"],"owner":"dev"}
+    ]
+  },
+  "compliance_observability": {
+    "tos_risks": ["Airbnb anti-scraping; use respectful automation, caching, and human-in-the-loop when ambiguous."],
+    "rate_limit_strategy": "Progressive backoff; cache by listing ID; dedupe repeated audits for 24–48h.",
+    "logging_piiredaction": "Redact/ hash identifiers; never store full HTML; retain derived features only.",
+    "data_retention_policy": "Keep derived signals for 90 days for sales follow-up; purge raw artifacts within 24h."
+  }
+}
+
+
+⸻
+
+3) Implementation notes (to hand your dev in Replit)
+	•	Headless evaluation: Add a Playwright worker to fetch Airbnb (and, if needed, render your own Streamlit pages) so the agent can do real black-box QA.
+	•	Address Triangulation:
+	•	Reverse-geocode lat/long → candidate street range.
+	•	NLP scan description/reviews for street/HOA/POI terms.
+	•	OCR exterior photos for house numbers (Tesseract or Cloud Vision).
+	•	Score agreement/disagreement → output confidence + reasons.
+	•	Evidence binding: Every recommendation references a concrete datum (quote, screenshot index, field value).
+	•	Exports: Markdown → PDF (WeasyPrint or Puppeteer printToPDF) for the one-pager; raw JSON always saved alongside.
+
+If you want, I can now run a manual heuristics pass (no headless) on that listing to seed the first one-pager and email copy. Or we flip on Playwright in your Replit, and your agent prompt above will produce the full JSON each run.

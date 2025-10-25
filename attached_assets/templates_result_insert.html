@@ -1,0 +1,12 @@
+{% if location_data.verification %}
+<div class="alert alert-info mt-2 small">
+  <strong>Verification:</strong>
+  {% if location_data.verification.proximity_ok %}
+    Address-to-coordinate distance: {{ location_data.verification.distance_m }} m (PASS)
+  {% elif location_data.verification.proximity_ok is not none %}
+    Address-to-coordinate distance: {{ location_data.verification.distance_m }} m (Check)
+  {% else %}
+    Verification not available.
+  {% endif %}
+</div>
+{% endif %}

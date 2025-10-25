@@ -1,0 +1,507 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <!-- Header with back button -->
+            <div class="d-flex align-items-center mb-4">
+                <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm me-3">
+                    <i class="fas fa-arrow-left"></i> Back
+                </a>
+                <h1 class="h3 mb-0 fw-semibold">Quick Verification Results</h1>
+            </div>
+            
+            <!-- Quick Verification Summary -->
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 class="h5 mb-0">Verification Status</h2>
+                        <span class="badge bg-info">Quick Mode</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Confidence Score Display -->
+                    <div class="text-center mb-4">
+                        <div class="confidence-meter mb-3">
+                            <div class="progress" style="height: 30px;">
+                                <div class="progress-bar 
+                                    {% if confidence >= 70 %}bg-success{% elif confidence >= 50 %}bg-warning{% else %}bg-danger{% endif %}" 
+                                    role="progressbar" 
+                                    style="width: {{ confidence }}%;" 
+                                    aria-valuenow="{{ confidence }}" 
+                                    aria-valuemin="0" 
+                                    aria-valuemax="100">
+                                    {{ confidence }}%
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Status Message -->
+                        {% if status == 'verified' %}
+                            <div class="alert alert-success">
+                                <i class="fas fa-check-circle me-2"></i>
+                                <strong>Verified!</strong> We have high confidence in this location.
+                            </div>
+                        {% elif status == 'approximate' %}
+                            <div class="alert alert-warning">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                <strong>Approximate Location</strong> - Moderate confidence. Consider deep analysis for better accuracy.
+                            </div>
+                        {% else %}
+                            <div class="alert alert-danger">
+                                <i class="fas fa-times-circle me-2"></i>
+                                <strong>Inconclusive</strong> - Unable to verify location with quick analysis.
+                            </div>
+                        {% endif %}
+                        
+                        <!-- Processing Time -->
+                        <p class="text-muted small">
+                            <i class="fas fa-clock me-1"></i>
+                            Processed in {{ "%.1f"|format(processing_time) }} seconds
+                        </p>
+                    </div>
+                    
+                    <!-- Confidence Factors -->
+                    {% if confidence_factors %}
+                    <div class="mb-3">
+                        <h6>Confidence Factors:</h6>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for factor in confidence_factors %}
+                            <span class="badge bg-light text-dark">
+                                <i class="fas fa-check-square text-success me-1"></i>
+                                {{ factor.replace('_', ' ').title() }}
+                            </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Location Information -->
+            {% if location_data.address or location_data.latitude %}
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Extracted Location</h2>
+                </div>
+                <div class="card-body">
+                    {% if location_data.address %}
+                    <div class="mb-3">
+                        <span class="badge bg-primary location-badge">
+                            <i class="fas fa-map-marker-alt me-1"></i> Address
+                        </span>
+                        <p class="mt-2 mb-0">
+                            <strong>{{ location_data.address }}</strong>
+                        </p>
+                    </div>
+                    {% endif %}
+                    
+                    {% if location_data.latitude and location_data.longitude %}
+                    <div class="mb-3">
+                        <span class="badge bg-info location-badge">
+                            <i class="fas fa-globe me-1"></i> Coordinates
+                        </span>
+                        <p class="mt-2 mb-0">
+                            {{ location_data.latitude }}, {{ location_data.longitude }}
+                        </p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Queue for Double-Check Button -->
+            <div class="card location-card mb-4">
+                <div class="card-header bg-warning">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-redo-alt me-2"></i>
+                        Double-Check Verification
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted">Queue this result for double-checking with thorough batch verification:</p>
+                    <form method="POST" action="{{ url_for('queue_double_check') }}">
+                        <input type="hidden" name="airbnb_url" value="{{ original_url }}">
+                        <input type="hidden" name="session_id" value="{{ session_id }}">
+                        <button type="submit" class="btn btn-warning w-100">
+                            <i class="fas fa-plus-circle me-2"></i>
+                            Queue for Double-Check
+                        </button>
+                    </form>
+                </div>
+            </div>
+            
+            <!-- Visual Property Search with Copy Address -->
+            {% if location_data.address %}
+            <div class="card location-card mb-4">
+                <div class="card-header" style="background-color: #6c5ce7; color: white;">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-images me-2"></i>
+                        Visual Property Verification
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <!-- Copy Address Section -->
+                    <div class="mb-4 p-3 bg-light rounded">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label mb-0">
+                                <i class="fas fa-home me-2"></i>
+                                <strong>Property Address:</strong>
+                            </label>
+                            <button type="button" class="btn btn-sm btn-outline-primary copy-address-btn" data-address="{{ location_data.address }}">
+                                <i class="fas fa-copy me-1"></i>
+                                Copy Address
+                            </button>
+                        </div>
+                        <div class="alert alert-secondary py-2 px-3 mb-0">
+                            <code class="fs-6">{{ location_data.address }}</code>
+                        </div>
+                        <div class="copy-success-message mt-2" style="display: none;">
+                            <small class="text-success">
+                                <i class="fas fa-check-circle me-1"></i>
+                                Address copied to clipboard!
+                            </small>
+                        </div>
+                    </div>
+                    
+                    <!-- Image Search Section -->
+                    <div class="alert alert-info mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Showing Google Image search for: <strong>{{ location_data.address }} pictures</strong>
+                    </div>
+                    
+                    <div class="iframe-container" style="height: 600px;">
+                        <iframe 
+                            src="https://www.google.com/search?igu=1&tbm=isch&q={{ location_data.address|urlencode }}+pictures"
+                            class="verification-iframe"
+                            title="Property image search"
+                            style="width: 100%; height: 100%; border: 1px solid #dee2e6; border-radius: 4px;">
+                            Loading property images...
+                        </iframe>
+                    </div>
+                    
+                    <div class="mt-3 text-muted">
+                        <small>
+                            <i class="fas fa-lightbulb me-1"></i>
+                            Tip: Compare these images with the Airbnb listing photos below to verify the property.
+                        </small>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Embedded Airbnb Listing -->
+            <div class="card location-card mb-4">
+                <div class="card-header" style="background-color: #FF5A5F; color: white;">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-home me-2"></i>
+                        Airbnb Listing Preview
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        The actual Airbnb listing is embedded below for easy comparison with the Google Image search results above.
+                    </div>
+                    
+                    <div class="iframe-container" style="height: 800px;">
+                        <iframe 
+                            src="{{ original_url }}"
+                            class="verification-iframe"
+                            title="Airbnb listing preview"
+                            style="width: 100%; height: 100%; border: 1px solid #dee2e6; border-radius: 4px;">
+                            Loading Airbnb listing...
+                        </iframe>
+                    </div>
+                    
+                    <div class="mt-3 d-flex justify-content-between align-items-center">
+                        <small class="text-muted">
+                            <i class="fas fa-external-link-alt me-1"></i>
+                            Source: {{ original_url }}
+                        </small>
+                        <a href="{{ original_url }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-external-link-alt me-1"></i>
+                            Open in New Tab
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Embedded Verification Searches -->
+            {% if location_data.address %}
+            <div class="card location-card mb-4">
+                <div class="card-header bg-success text-white">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-check-double me-2"></i>
+                        Embedded Verification
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted mb-3">
+                        View search results for the extracted address directly below:
+                    </p>
+                    
+                    <!-- Tab Navigation for embedded searches -->
+                    <ul class="nav nav-tabs mb-3" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="zillow-tab" data-bs-toggle="tab" data-bs-target="#zillow-content" type="button">
+                                <i class="fas fa-search-location me-2"></i>
+                                Zillow Search
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="realtor-tab" data-bs-toggle="tab" data-bs-target="#realtor-content" type="button">
+                                <i class="fas fa-building me-2"></i>
+                                Realtor Search
+                            </button>
+                        </li>
+                    </ul>
+                    
+                    <!-- Tab Content with iframes -->
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="zillow-content" role="tabpanel">
+                            <div class="alert alert-info mb-2">
+                                <i class="fas fa-info-circle me-2"></i>
+                                Showing Google search for: <strong>{{ location_data.address }} site:zillow.com</strong>
+                            </div>
+                            <div class="iframe-container">
+                                <iframe 
+                                    src="https://www.google.com/search?igu=1&q={{ location_data.address|urlencode }}+site%3Azillow.com"
+                                    class="verification-iframe"
+                                    title="Zillow property search">
+                                    Loading Zillow search...
+                                </iframe>
+                            </div>
+                        </div>
+                        
+                        <div class="tab-pane fade" id="realtor-content" role="tabpanel">
+                            <div class="alert alert-info mb-2">
+                                <i class="fas fa-info-circle me-2"></i>
+                                Showing Google search for: <strong>{{ location_data.address }} site:realtor.com</strong>
+                            </div>
+                            <div class="iframe-container">
+                                <iframe 
+                                    src="https://www.google.com/search?igu=1&q={{ location_data.address|urlencode }}+site%3Arealtor.com"
+                                    class="verification-iframe"
+                                    title="Realtor property search">
+                                    Loading Realtor search...
+                                </iframe>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Airbnb Link (kept as external) -->
+                    <div class="mt-3 text-center">
+                        <a href="{{ original_url }}" target="_blank" class="btn btn-primary">
+                            <i class="fas fa-external-link-alt me-2"></i>
+                            View on Airbnb
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="card location-card mb-4">
+                <div class="card-header bg-warning">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Verification Not Available
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted">
+                        No address available for embedded searches. Please run deep analysis to extract the address.
+                    </p>
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Queue for Deep Analysis Section -->
+            {% if show_queue_button %}
+            <div class="card location-card mb-4 border-warning">
+                <div class="card-header bg-warning text-dark">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-microscope me-2"></i>
+                        Need More Accurate Results?
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <p class="mb-3">
+                        Quick verification provides fast results but may not be conclusive for all listings. 
+                        Queue this listing for deep analysis to get:
+                    </p>
+                    <ul class="mb-3">
+                        <li>Full AI-powered visual analysis of all photos</li>
+                        <li>Advanced OCR processing with multiple systems</li>
+                        <li>Street view verification</li>
+                        <li>Comprehensive confidence scoring</li>
+                    </ul>
+                    
+                    <form id="queue-form" method="post">
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">Notes (Optional)</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="2" 
+                                placeholder="Add any special instructions or context..."></textarea>
+                        </div>
+                        
+                        <button type="button" id="queue-btn" class="btn btn-warning btn-lg w-100">
+                            <i class="fas fa-plus-circle me-2"></i>
+                            Queue for Deep Analysis
+                        </button>
+                    </form>
+                    
+                    <div id="queue-status" class="mt-3" style="display: none;">
+                        <div class="alert alert-success">
+                            <i class="fas fa-check-circle me-2"></i>
+                            <strong>Queued Successfully!</strong>
+                            <p class="mb-0 mt-2">Your job has been added to the queue. Position: <span id="queue-position">-</span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Queue Statistics -->
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h3 class="h6 mb-0">
+                        <i class="fas fa-list me-2"></i>
+                        Queue Status
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div id="queue-stats" class="row text-center">
+                        <div class="col">
+                            <div class="text-muted small">Pending</div>
+                            <div class="h5" id="pending-count">-</div>
+                        </div>
+                        <div class="col">
+                            <div class="text-muted small">Processing</div>
+                            <div class="h5" id="processing-count">-</div>
+                        </div>
+                        <div class="col">
+                            <div class="text-muted small">Completed Today</div>
+                            <div class="h5" id="completed-count">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+</div>
+
+<script>
+// Queue job functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const queueBtn = document.getElementById('queue-btn');
+    const queueStatus = document.getElementById('queue-status');
+    
+    // Copy Address functionality
+    const copyButtons = document.querySelectorAll('.copy-address-btn');
+    copyButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const address = this.getAttribute('data-address');
+            
+            // Copy to clipboard
+            navigator.clipboard.writeText(address).then(() => {
+                // Show success message
+                const successMessage = this.closest('.card-body').querySelector('.copy-success-message');
+                if (successMessage) {
+                    successMessage.style.display = 'block';
+                    
+                    // Change button temporarily
+                    const originalHtml = this.innerHTML;
+                    this.innerHTML = '<i class="fas fa-check me-1"></i> Copied!';
+                    this.classList.remove('btn-outline-primary');
+                    this.classList.add('btn-success');
+                    
+                    // Reset after 2 seconds
+                    setTimeout(() => {
+                        successMessage.style.display = 'none';
+                        this.innerHTML = originalHtml;
+                        this.classList.remove('btn-success');
+                        this.classList.add('btn-outline-primary');
+                    }, 2000);
+                }
+            }).catch(err => {
+                console.error('Failed to copy address:', err);
+                alert('Failed to copy address to clipboard');
+            });
+        });
+    });
+    
+    if (queueBtn) {
+        queueBtn.addEventListener('click', function() {
+            const notes = document.getElementById('notes').value;
+            const url = "{{ original_url }}";
+            
+            // Disable button and show loading
+            queueBtn.disabled = true;
+            queueBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Queuing...';
+            
+            // Send queue request
+            fetch('/queue_job', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: new URLSearchParams({
+                    'airbnb_url': url,
+                    'notes': notes,
+                    'session_id': "{{ session_id }}"
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Show success message
+                    document.getElementById('queue-position').textContent = data.position || 'N/A';
+                    queueStatus.style.display = 'block';
+                    
+                    // Hide the form
+                    document.getElementById('queue-form').style.display = 'none';
+                    
+                    // Update queue stats
+                    loadQueueStats();
+                } else {
+                    alert('Error queuing job: ' + (data.message || 'Unknown error'));
+                    // Re-enable button
+                    queueBtn.disabled = false;
+                    queueBtn.innerHTML = '<i class="fas fa-plus-circle me-2"></i>Queue for Deep Analysis';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Failed to queue job. Please try again.');
+                // Re-enable button
+                queueBtn.disabled = false;
+                queueBtn.innerHTML = '<i class="fas fa-plus-circle me-2"></i>Queue for Deep Analysis';
+            });
+        });
+    }
+    
+    // Load queue statistics
+    function loadQueueStats() {
+        fetch('/queue_status')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.stats) {
+                    document.getElementById('pending-count').textContent = data.stats.pending || 0;
+                    document.getElementById('processing-count').textContent = data.stats.processing || 0;
+                    document.getElementById('completed-count').textContent = data.stats.completed_today || 0;
+                }
+            })
+            .catch(error => {
+                console.error('Error loading queue stats:', error);
+            });
+    }
+    
+    // Load queue stats on page load
+    loadQueueStats();
+    
+    // Refresh queue stats every 30 seconds
+    setInterval(loadQueueStats, 30000);
+});
+</script>
+{% endblock %}

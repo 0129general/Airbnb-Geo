@@ -1,0 +1,234 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<section class="hero-section">
+    <div class="container">
+        <div class="row">
+            <div class="col-md-8 mx-auto text-center">
+                <h1 class="h3 mb-2">Airbnb Location Verifier</h1>
+                <p class="mb-0 small">
+                    Verify the exact location of any Airbnb property before booking
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="container">
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <!-- URL Input Form -->
+            <div class="card location-card mb-4">
+                <div class="card-body">
+                    <h2 class="h4 mb-4">Enter an Airbnb Listing URL</h2>
+                    
+                    <form id="url-form" method="post" action="{{ url_for('extract') }}">
+                        <div class="mb-3">
+                            <label for="airbnb-url" class="form-label">Airbnb URL</label>
+                            <div class="input-group">
+                                <span class="input-group-text">
+                                    <i class="fas fa-link"></i>
+                                </span>
+                                <input type="url" 
+                                       class="form-control" 
+                                       id="airbnb-url" 
+                                       name="airbnb_url" 
+                                       placeholder="https://www.airbnb.com/rooms/12345" 
+                                       required>
+                            </div>
+                            <div id="url-feedback" class="form-text text-danger"></div>
+                            <div class="form-text">
+                                Example: https://www.airbnb.com/rooms/12345
+                            </div>
+                        </div>
+                        
+                        <!-- Analysis Mode Toggle -->
+                        <div class="mb-3">
+                            <label class="form-label">Analysis Mode</label>
+                            <div class="btn-group w-100" role="group" aria-label="Analysis mode">
+                                <input type="radio" class="btn-check" name="analysis_mode" id="quick-mode" value="quick" checked>
+                                <label class="btn btn-outline-primary" for="quick-mode">
+                                    <i class="fas fa-bolt me-2"></i>Quick Verify
+                                    <small class="d-block">5-10 seconds</small>
+                                </label>
+                                
+                                <input type="radio" class="btn-check" name="analysis_mode" id="thorough-mode" value="thorough">
+                                <label class="btn btn-outline-primary" for="thorough-mode">
+                                    <i class="fas fa-microscope me-2"></i>Thorough Analysis
+                                    <small class="d-block">30-45 seconds</small>
+                                </label>
+                            </div>
+                            <div class="form-text">
+                                <strong>Quick Verify (Default):</strong> Fast verification with confidence score - returns immediately<br>
+                                <strong>Thorough Analysis:</strong> Deep analysis with all AI systems - maximum accuracy
+                            </div>
+                        </div>
+                        
+                        <button type="submit" id="submit-btn" class="btn btn-primary">
+                            <i class="fas fa-search-location me-2"></i>
+                            Verify Location
+                        </button>
+                    </form>
+                </div>
+            </div>
+            
+            <!-- How it Works Section -->
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h3 class="h5 mb-0">How It Works</h3>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4 text-center mb-4 mb-md-0">
+                            <div class="rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center" style="width: 70px; height: 70px; background-color: rgba(186, 87, 48, 0.1);">
+                                <i class="fas fa-paste fs-4" style="color: var(--portoro-primary);"></i>
+                            </div>
+                            <h4 class="h6 fw-semibold">1. Paste URL</h4>
+                            <p class="small">Enter any Airbnb listing URL</p>
+                        </div>
+                        <div class="col-md-4 text-center mb-4 mb-md-0">
+                            <div class="rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center" style="width: 70px; height: 70px; background-color: rgba(186, 87, 48, 0.1);">
+                                <i class="fas fa-search-location fs-4" style="color: var(--portoro-primary);"></i>
+                            </div>
+                            <h4 class="h6 fw-semibold">2. Extract Data</h4>
+                            <p class="small">Our system verifies the location data</p>
+                        </div>
+                        <div class="col-md-4 text-center">
+                            <div class="rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center" style="width: 70px; height: 70px; background-color: rgba(186, 87, 48, 0.1);">
+                                <i class="fas fa-map-marked-alt fs-4" style="color: var(--portoro-primary);"></i>
+                            </div>
+                            <h4 class="h6 fw-semibold">3. View Results</h4>
+                            <p class="small">Get the exact location and address</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Features Section -->
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h3 class="h5 mb-0">Key Features</h3>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-4">
+                            <div class="d-flex">
+                                <div class="flex-shrink-0 me-3">
+                                    <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 50px; height: 50px; background-color: rgba(186, 87, 48, 0.1);">
+                                        <i class="fas fa-home" style="color: var(--portoro-primary);"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4 class="h6 fw-semibold">Exact Address Detection</h4>
+                                    <p class="small">Find the property's precise address including house number and street name</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-4">
+                            <div class="d-flex">
+                                <div class="flex-shrink-0 me-3">
+                                    <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 50px; height: 50px; background-color: rgba(186, 87, 48, 0.1);">
+                                        <i class="fas fa-street-view" style="color: var(--portoro-primary);"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4 class="h6 fw-semibold">Street View Verification</h4>
+                                    <p class="small">Check if Google Street View is available to visually verify the property location</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-4">
+                            <div class="d-flex">
+                                <div class="flex-shrink-0 me-3">
+                                    <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 50px; height: 50px; background-color: rgba(186, 87, 48, 0.1);">
+                                        <i class="fas fa-search" style="color: var(--portoro-primary);"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4 class="h6 fw-semibold">Google Search Results</h4>
+                                    <p class="small">See what Google search shows about the property's address</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-4">
+                            <div class="d-flex">
+                                <div class="flex-shrink-0 me-3">
+                                    <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 50px; height: 50px; background-color: rgba(186, 87, 48, 0.1);">
+                                        <i class="fas fa-map" style="color: var(--portoro-primary);"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4 class="h6 fw-semibold">Interactive Mapping</h4>
+                                    <p class="small">Visualize the property location on an interactive map with neighborhood details</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- FAQ -->
+            <div class="card location-card">
+                <div class="card-header">
+                    <h3 class="h5 mb-0">Frequently Asked Questions</h3>
+                </div>
+                <div class="card-body">
+                    <div class="accordion" id="faqAccordion">
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+                                    Why verify Airbnb property locations?
+                                </button>
+                            </h2>
+                            <div id="faq1" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                <div class="accordion-body">
+                                    Airbnb deliberately obscures exact property locations until after booking for privacy reasons. Our tool helps you verify if the property is actually located where it claims to be, avoiding potential misleading representations of distance to attractions, beaches, or neighborhood quality.
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+                                    How accurate is the location data?
+                                </button>
+                            </h2>
+                            <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                <div class="accordion-body">
+                                    Our system uses multiple methods to determine the exact location, including Google's Reverse Geocoding API and analysis of location hints from listing descriptions. In many cases, we can identify the precise address with street number and name.
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+                                    Is this service affiliated with Airbnb?
+                                </button>
+                            </h2>
+                            <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                <div class="accordion-body">
+                                    No, this tool is not affiliated with, endorsed by, or connected to Airbnb in any way. This is an independent service to help travelers make more informed booking decisions.
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">
+                                    Can I search for any property?
+                                </button>
+                            </h2>
+                            <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                <div class="accordion-body">
+                                    Yes, you can verify the location of any publicly listed Airbnb property. Simply copy the URL from the listing page and paste it into our tool. You'll get detailed information about the property's exact location, including Street View images when available.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

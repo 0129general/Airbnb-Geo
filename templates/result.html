@@ -1,0 +1,1316 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <!-- Header with back button -->
+            <div class="d-flex align-items-center mb-4">
+                <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm me-3">
+                    <i class="fas fa-arrow-left"></i> Back
+                </a>
+                <h1 class="h3 mb-0 fw-semibold">Location Verification Results</h1>
+            </div>
+            
+            <!-- Original URL info -->
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Original Listing</h2>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-link me-2" style="color: var(--portoro-primary);"></i>
+                        <a href="{{ original_url }}" target="_blank" class="text-truncate">
+                            {{ original_url }}
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Queue for Double-Check Button -->
+            <div class="card location-card mb-4">
+                <div class="card-header bg-warning">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-redo-alt me-2"></i>
+                        Double-Check Verification
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted">Queue this result for double-checking with thorough batch verification:</p>
+                    <form method="POST" action="{{ url_for('queue_double_check') }}">
+                        <input type="hidden" name="airbnb_url" value="{{ original_url }}">
+                        <input type="hidden" name="session_id" value="{{ session_id }}">
+                        <button type="submit" class="btn btn-warning w-100">
+                            <i class="fas fa-plus-circle me-2"></i>
+                            Queue for Double-Check
+                        </button>
+                    </form>
+                </div>
+            </div>
+            
+            <!-- Embedded Verification Searches -->
+            <div class="card location-card verification-links-card mb-4">
+                <div class="card-header bg-success text-white">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-check-double me-2"></i>
+                        Quick Verification Searches
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <!-- Airbnb Link (kept as external) -->
+                    <div class="mb-3 text-center">
+                        <a href="{{ original_url }}" target="_blank" class="btn btn-danger">
+                            <i class="fas fa-home me-2"></i>
+                            View Airbnb Listing
+                        </a>
+                    </div>
+                    
+                    {% if location_data.address %}
+                    <!-- Tab Navigation for embedded searches -->
+                    <ul class="nav nav-tabs mb-3" id="verificationTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="zillow-tab" data-bs-toggle="tab" data-bs-target="#zillow-search" type="button" role="tab">
+                                <i class="fas fa-search-location me-1"></i> Zillow Search
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="realtor-tab" data-bs-toggle="tab" data-bs-target="#realtor-search" type="button" role="tab">
+                                <i class="fas fa-building me-1"></i> Realtor.com Search
+                            </button>
+                        </li>
+                    </ul>
+                    
+                    <!-- Tab Content with iframes -->
+                    <div class="tab-content" id="verificationTabContent">
+                        <!-- Zillow Search Tab -->
+                        <div class="tab-pane fade show active" id="zillow-search" role="tabpanel">
+                            <div class="iframe-container">
+                                <iframe 
+                                    src="https://www.google.com/search?igu=1&q={{ location_data.address|urlencode }}+site:zillow.com"
+                                    class="verification-iframe"
+                                    title="Zillow Property Search"
+                                    loading="lazy">
+                                </iframe>
+                            </div>
+                            <p class="text-muted small mt-2">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Searching for: "{{ location_data.address }}" on Zillow
+                            </p>
+                        </div>
+                        
+                        <!-- Realtor.com Search Tab -->
+                        <div class="tab-pane fade" id="realtor-search" role="tabpanel">
+                            <div class="iframe-container">
+                                <iframe 
+                                    src="https://www.google.com/search?igu=1&q={{ location_data.address|urlencode }}+site:realtor.com"
+                                    class="verification-iframe"
+                                    title="Realtor.com Property Search"
+                                    loading="lazy">
+                                </iframe>
+                            </div>
+                            <p class="text-muted small mt-2">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Searching for: "{{ location_data.address }}" on Realtor.com
+                            </p>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        No address available for embedded searches. Please run deep analysis to extract the address.
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Additional verification links if we have coordinates -->
+                    {% if verification_urls.google_maps or verification_urls.google_street_view %}
+                    <div class="mt-3 pt-3 border-top">
+                        <p class="text-muted small mb-2">Additional verification tools:</p>
+                        <div class="row g-2">
+                            <!-- Google Maps Street View -->
+                            {% if verification_urls.google_street_view %}
+                            <div class="col-md-6">
+                                <a href="{{ verification_urls.google_street_view }}" 
+                                   target="_blank" 
+                                   class="btn btn-outline-success btn-sm w-100">
+                                    <i class="fas fa-street-view me-2"></i>
+                                    Google Street View
+                                </a>
+                            </div>
+                            {% endif %}
+                            
+                            <!-- Google Maps -->
+                            {% if verification_urls.google_maps %}
+                            <div class="col-md-6">
+                                <a href="{{ verification_urls.google_maps }}" 
+                                   target="_blank" 
+                                   class="btn btn-outline-success btn-sm w-100">
+                                    <i class="fas fa-map-marked-alt me-2"></i>
+                                    Google Maps
+                                </a>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="alert alert-info mt-3 mb-0">
+                        <i class="fas fa-lightbulb me-2"></i>
+                        <strong>Tip:</strong> Click all three links above to open them in separate tabs, then compare the properties side-by-side to verify the address accuracy.
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Property info card -->
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Location Information</h2>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <span class="badge bg-primary location-badge">
+                            <i class="fas fa-map-marker-alt me-1"></i> Location
+                        </span>
+                        
+                        {% if location_data.confidence_level %}
+                        {% set conf_level_class = 'confidence-' + location_data.confidence_level.lower().replace(' ', '-') %}
+                        <span class="confidence-badge {{ conf_level_class }} ms-2"
+                              data-bs-toggle="tooltip"
+                              data-bs-placement="top"
+                              data-bs-html="true"
+                              title="<strong>Confidence Level: {{ location_data.confidence_level }}</strong><br><br>
+                                     {% if location_data.confidence_level == 'Verified' %}
+                                     ≥70% confidence - High accuracy with strong evidence
+                                     {% elif location_data.confidence_level == 'Approximate' %}
+                                     50-69% confidence - Moderate accuracy with partial evidence
+                                     {% else %}
+                                     &lt;50% confidence - Limited evidence available
+                                     {% endif %}">
+                            <i class="fas fa-{% if location_data.confidence_level == 'Verified' %}check-circle{% elif location_data.confidence_level == 'Approximate' %}exclamation-circle{% else %}question-circle{% endif %} me-1"></i>
+                            {{ location_data.confidence_level }}
+                        </span>
+                        {% endif %}
+                        
+                        {% if location_data.location_description %}
+                        <span class="text-muted small ms-2">
+                            {{ location_data.location_description }}
+                        </span>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-4">
+                        {% if location_data.exact_address is defined and location_data.exact_address %}
+                        <div class="alert alert-success mb-3">
+                            <i class="fas fa-check-circle me-2"></i> Exact address found: <strong>{{ location_data.exact_address }}</strong>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="input-group">
+                            <span class="input-group-text">Address</span>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="property-address" 
+                                   value="{{ location_data.address }}" 
+                                   readonly>
+                            <button class="btn btn-outline-primary" 
+                                    type="button" 
+                                    id="copy-address"
+                                    data-bs-toggle="tooltip"
+                                    data-bs-placement="top"
+                                    title="Copy to clipboard">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Show detailed address components if available -->
+                    {% if location_data.street_number or location_data.street_name or location_data.neighborhood or location_data.city %}
+                    <div class="card mb-4">
+                        <div class="card-header p-2" id="addressDetailsHeader" data-bs-toggle="collapse" data-bs-target="#addressDetailsCollapse" aria-expanded="false" aria-controls="addressDetailsCollapse" role="button" style="cursor: pointer;">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0 h6">Address Details</h5>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                        </div>
+                        <div id="addressDetailsCollapse" class="collapse">
+                            <div class="card-body">
+                                <div class="row">
+                                    {% if location_data.street_number %}
+                                    <div class="col-md-6 mb-3">
+                                        <small class="text-muted d-block">House/Building Number</small>
+                                        <span class="fw-bold">{{ location_data.street_number }}</span>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    {% if location_data.street_name %}
+                                    <div class="col-md-6 mb-3">
+                                        <small class="text-muted d-block">Street Name</small>
+                                        <span class="fw-bold">{{ location_data.street_name }}</span>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    {% if location_data.neighborhood %}
+                                    <div class="col-md-6 mb-3">
+                                        <small class="text-muted d-block">Neighborhood</small>
+                                        <span class="fw-bold">{{ location_data.neighborhood }}</span>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    {% if location_data.city %}
+                                    <div class="col-md-6 mb-3">
+                                        <small class="text-muted d-block">City</small>
+                                        <span class="fw-bold">{{ location_data.city }}</span>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    {% if location_data.state %}
+                                    <div class="col-md-6 mb-3">
+                                        <small class="text-muted d-block">State/Province</small>
+                                        <span class="fw-bold">{{ location_data.state }}</span>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    {% if location_data.postal_code %}
+                                    <div class="col-md-6 mb-3">
+                                        <small class="text-muted d-block">Postal Code</small>
+                                        <span class="fw-bold">{{ location_data.postal_code }}</span>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    <!-- Latitude and longitude inside the dropdown -->
+                                    <div class="col-md-6 mb-3">
+                                        <small class="text-muted d-block">Latitude</small>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="fw-bold" id="latitude-value">{{ location_data.latitude }}</span>
+                                            <button class="btn btn-sm btn-outline-secondary" onclick="copyToClipboard('latitude-value', 'Latitude copied!')" title="Copy latitude">
+                                                <i class="fas fa-copy"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6 mb-3">
+                                        <small class="text-muted d-block">Longitude</small>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="fw-bold" id="longitude-value">{{ location_data.longitude }}</span>
+                                            <button class="btn btn-sm btn-outline-secondary" onclick="copyToClipboard('longitude-value', 'Longitude copied!')" title="Copy longitude">
+                                                <i class="fas fa-copy"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-12 mb-3">
+                                        <small class="text-muted d-block">Coordinates (Lat, Lng)</small>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="fw-bold" id="coordinates-value">{{ location_data.latitude }}, {{ location_data.longitude }}</span>
+                                            <button class="btn btn-sm btn-outline-secondary" onclick="copyToClipboard('coordinates-value', 'Coordinates copied!')" title="Copy coordinates">
+                                                <i class="fas fa-copy"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Visual Analysis Results -->
+                    {% if location_data.visual_clues %}
+                    <div class="card mb-3">
+                        <div class="card-header bg-info text-white">
+                            <h6 class="mb-0">
+                                <i class="fas fa-camera me-2"></i>
+                                Visual Address Analysis
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            {% if location_data.address_source == 'visual_analysis' %}
+                            <div class="alert alert-success">
+                                <i class="fas fa-check-circle me-2"></i>
+                                <strong>Address improved using visual analysis!</strong>
+                                <br><small>Original: {{ location_data.original_address }}</small>
+                            </div>
+                            {% endif %}
+                            
+                            {% if location_data.visual_clues.visual_address_clues %}
+                            <div class="mb-3">
+                                <strong>Visual Address Clues Found:</strong>
+                                <ul class="mt-2">
+                                    {% for clue in location_data.visual_clues.visual_address_clues[:5] %}
+                                    <li>{{ clue }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                            
+                            {% if location_data.visual_clues.detected_text %}
+                            <div class="mb-3">
+                                <strong>Text Detected in Photos:</strong>
+                                <ul class="mt-2">
+                                    {% for text in location_data.visual_clues.detected_text[:5] %}
+                                    <li>{{ text }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                            
+                            {% if location_data.visual_clues.landmarks %}
+                            <div class="mb-3">
+                                <strong>Landmarks Identified:</strong>
+                                <ul class="mt-2">
+                                    {% for landmark in location_data.visual_clues.landmarks[:5] %}
+                                    <li>{{ landmark }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                            
+                            {% if location_data.visual_clues.confidence_score %}
+                            <div class="mb-2">
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <span class="fw-semibold">Visual Analysis Confidence</span>
+                                    <span data-bs-toggle="tooltip" 
+                                          data-bs-placement="left"
+                                          data-bs-html="true"
+                                          title="<strong>How confident is the AI?</strong><br><br>
+                                                 This score measures how confident our AI is in identifying the location from photos:<br>
+                                                 • <strong>70-100%:</strong> High confidence - Found clear address markers or landmarks<br>
+                                                 • <strong>40-70%:</strong> Medium confidence - Found some identifying features<br>
+                                                 • <strong>0-40%:</strong> Low confidence - Limited visual clues available">
+                                        <i class="fas fa-question-circle text-muted"></i>
+                                    </span>
+                                </div>
+                                <div class="progress" style="height: 25px;">
+                                    <div class="progress-bar bg-{{ 'success' if location_data.visual_clues.confidence_score > 70 else 'warning' if location_data.visual_clues.confidence_score > 40 else 'danger' }}" 
+                                         role="progressbar" 
+                                         style="width: {{ location_data.visual_clues.confidence_score }}%"
+                                         aria-valuenow="{{ location_data.visual_clues.confidence_score }}" 
+                                         aria-valuemin="0" 
+                                         aria-valuemax="100">
+                                        Visual Confidence: {{ location_data.visual_clues.confidence_score }}%
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Verification Status -->
+                    {% if location_data.verification %}
+                    <div class="alert alert-info mt-2 small">
+                      <strong>Verification 
+                          <span data-bs-toggle="tooltip"
+                                data-bs-placement="top"
+                                data-bs-html="true"
+                                title="<strong>Distance Verification</strong><br><br>
+                                       This checks if the geocoded address matches the provided coordinates:<br>
+                                       • <strong>PASS:</strong> Distance &lt; 500m - Address and coordinates match<br>
+                                       • <strong>Check:</strong> Distance 500m-1km - May be approximate<br>
+                                       • <strong>Warning:</strong> Distance &gt; 1km - Significant discrepancy">
+                              <i class="fas fa-info-circle"></i>
+                          </span>:
+                      </strong>
+                      {% if location_data.verification.proximity_ok %}
+                        <span class="badge bg-success ms-2">
+                            <i class="fas fa-check-circle me-1"></i>
+                            Address-to-coordinate distance: {{ location_data.verification.distance_m }} m (PASS)
+                        </span>
+                      {% elif location_data.verification.proximity_ok is not none %}
+                        <span class="badge bg-warning ms-2">
+                            <i class="fas fa-exclamation-triangle me-1"></i>
+                            Address-to-coordinate distance: {{ location_data.verification.distance_m }} m (Check)
+                        </span>
+                      {% else %}
+                        <span class="badge bg-secondary ms-2">
+                            <i class="fas fa-question-circle me-1"></i>
+                            Verification not available
+                        </span>
+                      {% endif %}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Map container -->
+                    <div class="mb-4">
+                        {% if google_maps_api_key %}
+                        <!-- Google Maps Static Map -->
+                        <div class="mb-3 text-center">
+                            <img src="https://maps.googleapis.com/maps/api/staticmap?center={{ location_data.latitude }},{{ location_data.longitude }}&zoom=15&size=600x300&markers=color:red%7C{{ location_data.latitude }},{{ location_data.longitude }}&key={{ google_maps_api_key }}"
+                                 alt="Location Map"
+                                 class="img-fluid rounded shadow-sm"
+                                 style="max-width: 100%;">
+                        </div>
+                        {% else %}
+                        <!-- Leaflet Map -->
+                        <div id="map" class="mb-3" data-lat="{{ location_data.latitude }}" data-lng="{{ location_data.longitude }}"></div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mt-3">
+                        <a href="https://www.google.com/maps/search/?api=1&query={{ location_data.latitude }},{{ location_data.longitude }}" 
+                           class="btn btn-outline-primary" 
+                           target="_blank">
+                            <i class="fas fa-external-link-alt me-1"></i> View on Google Maps
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Evidence & Signals Section -->
+            {% if location_data.multi_signal_scoring %}
+            <div class="card location-card mb-4">
+                <div class="card-header p-2" id="evidenceHeader" data-bs-toggle="collapse" data-bs-target="#evidenceCollapse" aria-expanded="true" aria-controls="evidenceCollapse" role="button" style="cursor: pointer;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 class="h5 mb-0">
+                            <i class="fas fa-search me-2"></i>Evidence & Signals
+                        </h2>
+                        <i class="fas fa-chevron-up"></i>
+                    </div>
+                </div>
+                <div id="evidenceCollapse" class="collapse show">
+                    <div class="card-body">
+                        <!-- Signals Used -->
+                        {% if location_data.multi_signal_scoring.evidence and location_data.multi_signal_scoring.evidence.signals_used %}
+                        <div class="mb-4">
+                            <h6 class="fw-bold">Signals Used for Verification:</h6>
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                {% for signal in ['OCR', 'NLP', 'Geocode', 'Visual'] %}
+                                {% if signal in location_data.multi_signal_scoring.evidence.signals_used %}
+                                <span class="badge bg-success">
+                                    <i class="fas fa-check me-1"></i>{{ signal }}
+                                </span>
+                                {% else %}
+                                <span class="badge bg-secondary">
+                                    <i class="fas fa-times me-1"></i>{{ signal }}
+                                </span>
+                                {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- Signal Contributions Breakdown -->
+                        {% if location_data.multi_signal_scoring.contributions %}
+                        <div class="mb-4">
+                            <h6 class="fw-bold">Signal Contribution Breakdown:</h6>
+                            <div class="table-responsive mt-2">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Component</th>
+                                            <th>Score</th>
+                                            <th>Weight</th>
+                                            <th>Contribution</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for component, details in location_data.multi_signal_scoring.contributions.items() %}
+                                        <tr>
+                                            <td>{{ component.replace('_', ' ').title() }}</td>
+                                            <td>
+                                                <div class="progress" style="width: 60px; height: 20px;">
+                                                    <div class="progress-bar bg-{{ 'success' if details.percentage_of_max >= 70 else 'warning' if details.percentage_of_max >= 40 else 'danger' }}"
+                                                         role="progressbar"
+                                                         style="width: {{ details.percentage_of_max }}%">
+                                                        {{ details.score|round|int }}
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>{{ details.weight|round|int }}%</td>
+                                            <td>{{ details.contribution|round(1) }}%</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <th>Total Score</th>
+                                            <th colspan="3">{{ location_data.multi_signal_scoring.confidence_score|round(1) }}%</th>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- Evidence Details -->
+                        {% if location_data.multi_signal_scoring.evidence %}
+                        <div class="mb-4">
+                            <h6 class="fw-bold">Evidence Collected:</h6>
+                            
+                            <!-- Image Snippets (OCR) -->
+                            {% if location_data.multi_signal_scoring.evidence.image_snippets %}
+                            <div class="mt-3">
+                                <strong class="text-primary"><i class="fas fa-camera me-1"></i>Text from Images (OCR):</strong>
+                                <ul class="mt-1">
+                                    {% for snippet in location_data.multi_signal_scoring.evidence.image_snippets[:10] %}
+                                    <li>{{ snippet }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+
+                            <!-- Matched Text (NLP) -->
+                            {% if location_data.multi_signal_scoring.evidence.matched_text %}
+                            <div class="mt-3">
+                                <strong class="text-primary"><i class="fas fa-font me-1"></i>Text from Description (NLP):</strong>
+                                <ul class="mt-1">
+                                    {% for text in location_data.multi_signal_scoring.evidence.matched_text[:10] %}
+                                    <li>{{ text }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+
+                            <!-- Geocoding Metadata -->
+                            {% if location_data.multi_signal_scoring.evidence.geocode_metadata %}
+                            <div class="mt-3">
+                                <strong class="text-primary"><i class="fas fa-map me-1"></i>Geocoding Details:</strong>
+                                <ul class="mt-1">
+                                    {% if location_data.multi_signal_scoring.evidence.geocode_metadata.location_type %}
+                                    <li>Location Type: <span class="badge bg-info">{{ location_data.multi_signal_scoring.evidence.geocode_metadata.location_type }}</span></li>
+                                    {% endif %}
+                                    {% if location_data.multi_signal_scoring.evidence.distance_meters %}
+                                    <li>Distance from coordinates: <span class="badge bg-{{ 'success' if location_data.multi_signal_scoring.evidence.distance_meters < 500 else 'warning' if location_data.multi_signal_scoring.evidence.distance_meters < 1000 else 'danger' }}">{{ location_data.multi_signal_scoring.evidence.distance_meters }}m</span></li>
+                                    {% endif %}
+                                    {% if location_data.multi_signal_scoring.evidence.geocode_metadata.partial_match %}
+                                    <li><span class="badge bg-warning">Partial match only</span></li>
+                                    {% endif %}
+                                    {% if location_data.multi_signal_scoring.evidence.geocode_metadata.place_id %}
+                                    <li>Google Place ID: <code>{{ location_data.multi_signal_scoring.evidence.geocode_metadata.place_id }}</code></li>
+                                    {% endif %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+
+                        <!-- Address Candidates -->
+                        {% if location_data.multi_signal_scoring.all_candidates %}
+                        <div class="mb-3">
+                            <h6 class="fw-bold">Address Candidates Considered:</h6>
+                            <div class="table-responsive mt-2">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Rank</th>
+                                            <th>Address</th>
+                                            <th>Score</th>
+                                            <th>Confidence</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for candidate in location_data.multi_signal_scoring.all_candidates[:5] %}
+                                        <tr {% if loop.first %}class="table-success"{% endif %}>
+                                            <td>
+                                                {% if loop.first %}
+                                                <span class="badge bg-success">Selected</span>
+                                                {% else %}
+                                                {{ loop.index }}
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ candidate.address }}</td>
+                                            <td>{{ candidate.overall_score|round(1) }}%</td>
+                                            <td>
+                                                {% set cand_level_class = 'confidence-' + candidate.confidence_level.lower().replace(' ', '-') %}
+                                                <span class="badge {{ cand_level_class }}">{{ candidate.confidence_level }}</span>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                                {% if location_data.multi_signal_scoring.all_candidates|length > 5 %}
+                                <small class="text-muted">Showing top 5 of {{ location_data.multi_signal_scoring.all_candidates|length }} candidates</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Real Estate Database Verification -->
+            {% if real_estate_matches %}
+            <div class="card location-card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-building me-2"></i>
+                        Real Estate Database Verification
+                        {% if real_estate_matches.fallback_used %}
+                        <span class="badge bg-warning ms-2">Using Fallback Data</span>
+                        {% endif %}
+                        {% if real_estate_matches.summary and real_estate_matches.summary.from_cache %}
+                        <span class="badge bg-info ms-2">Cached</span>
+                        {% endif %}
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <!-- Service Status Indicators -->
+                    {% if real_estate_matches.service_status %}
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <div class="d-flex align-items-center">
+                                <strong class="me-2">Zillow Status:</strong>
+                                {% if real_estate_matches.service_status.zillow.status == 'available' %}
+                                    <span class="badge bg-success">Available</span>
+                                {% elif real_estate_matches.service_status.zillow.status == 'rate_limited' %}
+                                    <span class="badge bg-warning">Rate Limited</span>
+                                    {% if real_estate_matches.service_status.zillow.rate_limited_until %}
+                                    <small class="text-muted ms-2">(until {{ real_estate_matches.service_status.zillow.rate_limited_until }})</small>
+                                    {% endif %}
+                                {% elif real_estate_matches.service_status.zillow.status == 'circuit_broken' %}
+                                    <span class="badge bg-danger">Circuit Broken</span>
+                                    {% if real_estate_matches.service_status.zillow.circuit_broken_until %}
+                                    <small class="text-muted ms-2">(until {{ real_estate_matches.service_status.zillow.circuit_broken_until }})</small>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="d-flex align-items-center">
+                                <strong class="me-2">Realtor Status:</strong>
+                                {% if real_estate_matches.service_status.realtor.status == 'available' %}
+                                    <span class="badge bg-success">Available</span>
+                                {% elif real_estate_matches.service_status.realtor.status == 'rate_limited' %}
+                                    <span class="badge bg-warning">Rate Limited</span>
+                                    {% if real_estate_matches.service_status.realtor.rate_limited_until %}
+                                    <small class="text-muted ms-2">(until {{ real_estate_matches.service_status.realtor.rate_limited_until }})</small>
+                                    {% endif %}
+                                {% elif real_estate_matches.service_status.realtor.status == 'circuit_broken' %}
+                                    <span class="badge bg-danger">Circuit Broken</span>
+                                    {% if real_estate_matches.service_status.realtor.circuit_broken_until %}
+                                    <small class="text-muted ms-2">(until {{ real_estate_matches.service_status.realtor.circuit_broken_until }})</small>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    {% if real_estate_matches.fallback_used %}
+                    <div class="alert alert-info mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Using Alternative Data Sources</strong><br>
+                        Real estate services are temporarily unavailable. Using visual analysis and NLP data for address verification.
+                        {% if real_estate_matches.fallback_reason %}
+                        <br><small>Reason: {{ real_estate_matches.fallback_reason }}</small>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                    
+                    {% if real_estate_matches.error %}
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        {{ real_estate_matches.error }}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Zillow Matches -->
+                    {% if real_estate_matches.zillow_matches %}
+                    <div class="mb-4">
+                        <h6 class="fw-bold mb-3">
+                            <img src="https://s.zillowstatic.com/pfs/static/z-logo-default.svg" style="height: 20px;" alt="Zillow" class="me-2">
+                            Zillow Matches ({{ real_estate_matches.zillow_matches|length }})
+                        </h6>
+                        {% for match in real_estate_matches.zillow_matches[:3] %}
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h6 class="card-title mb-0">{{ match.address }}</h6>
+                                    <span class="badge bg-{{ 'success' if match.confidence_score > 0.8 else 'warning' if match.confidence_score > 0.6 else 'danger' }}"
+                                          data-bs-toggle="tooltip"
+                                          data-bs-placement="top"
+                                          data-bs-html="true"
+                                          title="<strong>Match Confidence</strong><br><br>
+                                                 How well this property matches the Airbnb listing:<br>
+                                                 • <strong>80-100%:</strong> High match - Property details closely match<br>
+                                                 • <strong>60-80%:</strong> Moderate match - Some details differ<br>
+                                                 • <strong>Below 60%:</strong> Low match - Significant differences">
+                                        {{ (match.confidence_score * 100)|round|int }}% Match
+                                    </span>
+                                </div>
+                                <div class="row small">
+                                    <div class="col-md-6">
+                                        {% if match.bedrooms %}<p class="mb-1"><i class="fas fa-bed me-1"></i> {{ match.bedrooms }} beds</p>{% endif %}
+                                        {% if match.bathrooms %}<p class="mb-1"><i class="fas fa-bath me-1"></i> {{ match.bathrooms }} baths</p>{% endif %}
+                                        {% if match.square_feet %}<p class="mb-1"><i class="fas fa-ruler me-1"></i> {{ match.square_feet }} sqft</p>{% endif %}
+                                    </div>
+                                    <div class="col-md-6">
+                                        {% if match.price %}<p class="mb-1"><i class="fas fa-dollar-sign me-1"></i> {{ match.price }}</p>{% endif %}
+                                        {% if match.property_type %}<p class="mb-1"><i class="fas fa-home me-1"></i> {{ match.property_type }}</p>{% endif %}
+                                        {% if match.year_built %}<p class="mb-1"><i class="fas fa-calendar me-1"></i> Built {{ match.year_built }}</p>{% endif %}
+                                    </div>
+                                </div>
+                                {% if match.listing_url %}
+                                <a href="{{ match.listing_url }}" target="_blank" class="btn btn-sm btn-outline-primary mt-2">
+                                    View on Zillow <i class="fas fa-external-link-alt ms-1"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Realtor.com Matches -->
+                    {% if real_estate_matches.realtor_matches %}
+                    <div class="mb-4">
+                        <h6 class="fw-bold mb-3">
+                            <i class="fas fa-home text-danger me-2"></i>
+                            Realtor.com Matches ({{ real_estate_matches.realtor_matches|length }})
+                        </h6>
+                        {% for match in real_estate_matches.realtor_matches[:3] %}
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h6 class="card-title mb-0">{{ match.address }}</h6>
+                                    <span class="badge bg-{{ 'success' if match.confidence_score > 0.8 else 'warning' if match.confidence_score > 0.6 else 'danger' }}"
+                                          data-bs-toggle="tooltip"
+                                          data-bs-placement="top"
+                                          data-bs-html="true"
+                                          title="<strong>Match Confidence</strong><br><br>
+                                                 How well this property matches the Airbnb listing:<br>
+                                                 • <strong>80-100%:</strong> High match - Property details closely match<br>
+                                                 • <strong>60-80%:</strong> Moderate match - Some details differ<br>
+                                                 • <strong>Below 60%:</strong> Low match - Significant differences">
+                                        {{ (match.confidence_score * 100)|round|int }}% Match
+                                    </span>
+                                </div>
+                                <div class="row small">
+                                    <div class="col-md-6">
+                                        {% if match.bedrooms %}<p class="mb-1"><i class="fas fa-bed me-1"></i> {{ match.bedrooms }} beds</p>{% endif %}
+                                        {% if match.bathrooms %}<p class="mb-1"><i class="fas fa-bath me-1"></i> {{ match.bathrooms }} baths</p>{% endif %}
+                                        {% if match.square_feet %}<p class="mb-1"><i class="fas fa-ruler me-1"></i> {{ match.square_feet }} sqft</p>{% endif %}
+                                    </div>
+                                    <div class="col-md-6">
+                                        {% if match.price %}<p class="mb-1"><i class="fas fa-dollar-sign me-1"></i> {{ match.price }}</p>{% endif %}
+                                        {% if match.property_type %}<p class="mb-1"><i class="fas fa-home me-1"></i> {{ match.property_type }}</p>{% endif %}
+                                        {% if match.year_built %}<p class="mb-1"><i class="fas fa-calendar me-1"></i> Built {{ match.year_built }}</p>{% endif %}
+                                    </div>
+                                </div>
+                                {% if match.listing_url %}
+                                <a href="{{ match.listing_url }}" target="_blank" class="btn btn-sm btn-outline-danger mt-2">
+                                    View on Realtor.com <i class="fas fa-external-link-alt ms-1"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    
+                    {% if not real_estate_matches.zillow_matches and not real_estate_matches.realtor_matches and not real_estate_matches.error %}
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        No matching properties found in real estate databases. This could mean the property is not currently listed for sale or rent.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Property Features Comparison (if visual analysis detected features) -->
+            {% if visual_analysis_results and visual_analysis_results.visual_analysis.property_features %}
+            <div class="card location-card mb-4">
+                <div class="card-header bg-info text-white">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-chart-bar me-2"></i>
+                        Property Features Analysis
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted mb-3">Features detected from property photos:</p>
+                    
+                    <div class="row">
+                        {% set features = visual_analysis_results.visual_analysis.property_features %}
+                        
+                        <div class="col-md-6">
+                            <h6 class="fw-bold mb-3">Basic Features</h6>
+                            <ul class="list-unstyled">
+                                {% if features.bedrooms %}
+                                <li class="mb-2">
+                                    <i class="fas fa-bed text-primary me-2"></i>
+                                    <strong>Bedrooms:</strong> {{ features.bedrooms }}
+                                </li>
+                                {% endif %}
+                                {% if features.bathrooms %}
+                                <li class="mb-2">
+                                    <i class="fas fa-bath text-primary me-2"></i>
+                                    <strong>Bathrooms:</strong> {{ features.bathrooms }}
+                                </li>
+                                {% endif %}
+                                {% if features.property_type %}
+                                <li class="mb-2">
+                                    <i class="fas fa-home text-primary me-2"></i>
+                                    <strong>Type:</strong> {{ features.property_type|title }}
+                                </li>
+                                {% endif %}
+                                {% if features.stories %}
+                                <li class="mb-2">
+                                    <i class="fas fa-layer-group text-primary me-2"></i>
+                                    <strong>Stories:</strong> {{ features.stories }}
+                                </li>
+                                {% endif %}
+                            </ul>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <h6 class="fw-bold mb-3">Special Features</h6>
+                            <ul class="list-unstyled">
+                                {% if features.style %}
+                                <li class="mb-2">
+                                    <i class="fas fa-palette text-info me-2"></i>
+                                    <strong>Style:</strong> {{ features.style|title }}
+                                </li>
+                                {% endif %}
+                                {% if features.view %}
+                                <li class="mb-2">
+                                    <i class="fas fa-mountain text-info me-2"></i>
+                                    <strong>View:</strong> {{ features.view|title }}
+                                </li>
+                                {% endif %}
+                                {% if features.floor_type %}
+                                <li class="mb-2">
+                                    <i class="fas fa-th text-info me-2"></i>
+                                    <strong>Flooring:</strong> {{ features.floor_type|title }}
+                                </li>
+                                {% endif %}
+                                {% if features.exterior %}
+                                <li class="mb-2">
+                                    <i class="fas fa-building text-info me-2"></i>
+                                    <strong>Exterior:</strong> {{ features.exterior|title }}
+                                </li>
+                                {% endif %}
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    {% if features.special_features and features.special_features|length > 0 %}
+                    <div class="mt-3">
+                        <h6 class="fw-bold mb-2">Amenities Detected</h6>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for feature in features.special_features %}
+                            <span class="badge bg-secondary">{{ feature|title }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    {% if features.kitchen_features and features.kitchen_features|length > 0 %}
+                    <div class="mt-3">
+                        <h6 class="fw-bold mb-2">Kitchen Features</h6>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for feature in features.kitchen_features %}
+                            <span class="badge bg-warning text-dark">{{ feature|title }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Google Search Results -->
+            {% if search_results %}
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">
+                        <i class="fab fa-google me-2" style="color: var(--portoro-primary);"></i>
+                        Web Search Results
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted mb-3">
+                        Web search results for this property address:
+                    </p>
+                    
+                    <!-- Search Result Tabs -->
+                    <ul class="nav nav-tabs mb-3" id="googleSearchTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="address-tab" data-bs-toggle="tab" data-bs-target="#address-search" type="button" role="tab" aria-selected="true">
+                                <i class="fas fa-map-marker-alt me-1"></i> Address
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="zillow-tab" data-bs-toggle="tab" data-bs-target="#zillow-search" type="button" role="tab" aria-selected="false">
+                                <i class="fas fa-home me-1"></i> Zillow
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="realtor-tab" data-bs-toggle="tab" data-bs-target="#realtor-search" type="button" role="tab" aria-selected="false">
+                                <i class="fas fa-building me-1"></i> Realtor.com
+                            </button>
+                        </li>
+                    </ul>
+                    
+                    <!-- Tab Content -->
+                    <div class="tab-content" id="googleSearchTabsContent">
+                        <div class="tab-pane fade show active" id="address-search" role="tabpanel" aria-labelledby="address-tab">
+                            <div class="alert alert-info small">
+                                <i class="fas fa-info-circle me-1"></i> 
+                                Showing search links for: <strong>{{ location_data.address }}</strong>
+                            </div>
+                            <div class="list-group">
+                                <a href="https://www.google.com/search?q={{ search_results.encoded_address }}" 
+                                   target="_blank" 
+                                   class="list-group-item list-group-item-action">
+                                    <div class="d-flex w-100 justify-content-between">
+                                        <h6 class="mb-1">Search Google for this address</h6>
+                                        <small><i class="fas fa-external-link-alt"></i></small>
+                                    </div>
+                                    <p class="mb-1 text-muted small">Click to open Google search in a new tab</p>
+                                </a>
+                                <a href="https://www.google.com/maps/search/?api=1&query={{ search_results.encoded_address }}" 
+                                   target="_blank" 
+                                   class="list-group-item list-group-item-action">
+                                    <div class="d-flex w-100 justify-content-between">
+                                        <h6 class="mb-1">View on Google Maps</h6>
+                                        <small><i class="fas fa-map-marked-alt"></i></small>
+                                    </div>
+                                    <p class="mb-1 text-muted small">Open this location in Google Maps</p>
+                                </a>
+                            </div>
+                        </div>
+                        
+                        <div class="tab-pane fade" id="zillow-search" role="tabpanel" aria-labelledby="zillow-tab">
+                            <div class="alert alert-info small">
+                                <i class="fas fa-info-circle me-1"></i> 
+                                Search for this property on Zillow
+                            </div>
+                            <div class="list-group">
+                                <a href="https://www.zillow.com/homes/{{ search_results.encoded_address }}_rb/" 
+                                   target="_blank" 
+                                   class="list-group-item list-group-item-action">
+                                    <div class="d-flex w-100 justify-content-between">
+                                        <h6 class="mb-1">Search on Zillow</h6>
+                                        <small><i class="fas fa-external-link-alt"></i></small>
+                                    </div>
+                                    <p class="mb-1 text-muted small">Find this property on Zillow.com</p>
+                                </a>
+                            </div>
+                        </div>
+                        
+                        <div class="tab-pane fade" id="realtor-search" role="tabpanel" aria-labelledby="realtor-tab">
+                            <div class="alert alert-info small">
+                                <i class="fas fa-info-circle me-1"></i> 
+                                Search for this property on Realtor.com
+                            </div>
+                            <div class="list-group">
+                                <a href="https://www.realtor.com/realestateandhomes-search/{{ search_results.encoded_address|replace(' ', '_') }}" 
+                                   target="_blank" 
+                                   class="list-group-item list-group-item-action">
+                                    <div class="d-flex w-100 justify-content-between">
+                                        <h6 class="mb-1">Search on Realtor.com</h6>
+                                        <small><i class="fas fa-external-link-alt"></i></small>
+                                    </div>
+                                    <p class="mb-1 text-muted small">Find this property on Realtor.com</p>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Street View Section -->
+            {% if location_data.street_view_metadata and location_data.street_view_metadata.available %}
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-street-view me-2" style="color: var(--portoro-primary);"></i>
+                        Street View
+                    </h2>
+                </div>
+                <div class="card-body">
+                    {% if location_data.street_view_metadata.date %}
+                    <div class="alert alert-info mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Street View imagery available{% if location_data.street_view_metadata.date %} from {{ location_data.street_view_metadata.date }}{% endif %}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Tab Navigation for Street View Options -->
+                    <ul class="nav nav-tabs mb-3" id="streetViewTab" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="interactive-tab" data-bs-toggle="tab" data-bs-target="#interactive-view" type="button" role="tab">
+                                <i class="fas fa-globe me-1"></i> Interactive View
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview-image" type="button" role="tab">
+                                <i class="fas fa-image me-1"></i> Static Preview
+                            </button>
+                        </li>
+                    </ul>
+                    
+                    <!-- Tab Content -->
+                    <div class="tab-content" id="streetViewTabContent">
+                        <!-- Interactive Street View Tab -->
+                        <div class="tab-pane fade show active" id="interactive-view" role="tabpanel">
+                            <div id="street-view" class="rounded mb-3">
+                                <iframe 
+                                    src="https://www.google.com/maps/embed/v1/streetview?key={{ google_maps_api_key }}&location={{ location_data.latitude }},{{ location_data.longitude }}&heading={{ location_data.street_view_metadata.heading|default(0) }}&pitch=10&fov=90"
+                                    allowfullscreen
+                                    loading="lazy"
+                                    referrerpolicy="no-referrer-when-downgrade"
+                                    style="border: 0; width: 100%; height: 450px;" 
+                                    class="rounded">
+                                </iframe>
+                            </div>
+                            <div class="text-muted small">
+                                <i class="fas fa-info-circle me-1"></i> Use your mouse to pan around and explore the street view. Click and drag to look around.
+                            </div>
+                        </div>
+                        
+                        <!-- Static Preview Tab -->
+                        <div class="tab-pane fade" id="preview-image" role="tabpanel">
+                            {% if location_data.street_view_metadata.static_image_url %}
+                            <div class="text-center">
+                                <img src="{{ location_data.street_view_metadata.static_image_url }}" 
+                                     alt="Street View Preview" 
+                                     class="img-fluid rounded mb-3"
+                                     style="max-width: 100%; height: auto;">
+                                <div class="text-muted small">
+                                    <i class="fas fa-camera me-1"></i> Static street view image from Google Street View
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Street View Metadata -->
+                    {% if location_data.street_view_metadata.panorama_id %}
+                    <div class="mt-3 p-2 bg-light rounded">
+                        <small class="text-muted">
+                            <i class="fas fa-id-badge me-1"></i> Panorama ID: {{ location_data.street_view_metadata.panorama_id }}
+                        </small>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-street-view me-2" style="color: var(--portoro-primary);"></i>
+                        Street View Not Available
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-warning mb-3">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Street View imagery is not available for this exact location.
+                    </div>
+                    
+                    <!-- Static Map as Fallback -->
+                    <div class="text-center mb-3">
+                        <img src="https://maps.googleapis.com/maps/api/staticmap?center={{ location_data.latitude }},{{ location_data.longitude }}&zoom=16&size=600x300&markers=color:red%7C{{ location_data.latitude }},{{ location_data.longitude }}&key={{ google_maps_api_key }}" 
+                             class="img-fluid rounded shadow-sm" 
+                             alt="Map of Property Location">
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Location Verification Summary -->
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-check-circle me-2" style="color: var(--portoro-primary);"></i>
+                        Location Verification Summary
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-success mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Our analysis of this property's location
+                    </div>
+                    
+                    <ul class="list-group mb-3">
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <div>
+                                <i class="fas fa-map-marker-alt me-2" style="color: var(--portoro-primary);"></i>
+                                Exact Address Found
+                            </div>
+                            {% if location_data.exact_address is defined and location_data.exact_address %}
+                            <span class="badge rounded-pill bg-success">Yes</span>
+                            {% else %}
+                            <span class="badge rounded-pill bg-warning text-dark">Partial</span>
+                            {% endif %}
+                        </li>
+                        
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <div>
+                                <i class="fas fa-street-view me-2" style="color: var(--portoro-primary);"></i>
+                                Street View Available
+                            </div>
+                            {% if location_data.street_view_metadata and location_data.street_view_metadata.available %}
+                            <span class="badge rounded-pill bg-success">Yes</span>
+                            {% else %}
+                            <span class="badge rounded-pill bg-danger">No</span>
+                            {% endif %}
+                        </li>
+                        
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <div>
+                                <i class="fas fa-search me-2" style="color: var(--portoro-primary);"></i>
+                                Google Search Results
+                            </div>
+                            {% if search_results %}
+                            <span class="badge rounded-pill bg-success">Available</span>
+                            {% else %}
+                            <span class="badge rounded-pill bg-warning text-dark">Limited</span>
+                            {% endif %}
+                        </li>
+                    </ul>
+                    
+                    <a href="{{ url_for('index') }}" class="btn btn-primary">
+                        <i class="fas fa-search me-1"></i> Verify Another Location
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Universal copy to clipboard function
+function copyToClipboard(elementId, message) {
+    const element = document.getElementById(elementId);
+    if (element) {
+        const text = element.textContent || element.value;
+        
+        // Create temporary textarea for copying
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.style.position = 'absolute';
+        temp.style.left = '-9999px';
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        
+        // Show success message
+        showToast(message || 'Copied to clipboard!');
+    }
+}
+
+// Show toast notification
+function showToast(message) {
+    // Create toast container if it doesn't exist
+    let toastContainer = document.getElementById('toast-container');
+    if (!toastContainer) {
+        toastContainer = document.createElement('div');
+        toastContainer.id = 'toast-container';
+        toastContainer.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 9999;';
+        document.body.appendChild(toastContainer);
+    }
+    
+    // Create toast element
+    const toast = document.createElement('div');
+    toast.className = 'alert alert-success alert-dismissible fade show';
+    toast.style.cssText = 'min-width: 250px; margin-bottom: 10px;';
+    toast.innerHTML = `
+        <i class="fas fa-check-circle me-2"></i>
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    toastContainer.appendChild(toast);
+    
+    // Auto-hide after 3 seconds
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 150);
+    }, 3000);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Copy to clipboard functionality for main address
+    const copyBtn = document.getElementById('copy-address');
+    if (copyBtn) {
+        copyBtn.addEventListener('click', function() {
+            const addressInput = document.getElementById('property-address');
+            if (addressInput) {
+                addressInput.select();
+                document.execCommand('copy');
+                showToast('Address copied to clipboard!');
+            }
+        });
+    }
+    
+    // Initialize map if using Leaflet
+    const mapElement = document.getElementById('map');
+    if (mapElement) {
+        const lat = parseFloat(mapElement.dataset.lat);
+        const lng = parseFloat(mapElement.dataset.lng);
+        
+        if (!isNaN(lat) && !isNaN(lng)) {
+            const map = L.map('map').setView([lat, lng], 15);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+            
+            L.marker([lat, lng]).addTo(map)
+                .bindPopup('Property Location')
+                .openPopup();
+        }
+    }
+    
+    // Address details collapse
+    const addressDetailsHeader = document.getElementById('addressDetailsHeader');
+    if (addressDetailsHeader) {
+        addressDetailsHeader.addEventListener('click', function() {
+            const icon = this.querySelector('.fas');
+            if (icon.classList.contains('fa-chevron-down')) {
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+            } else {
+                icon.classList.remove('fa-chevron-up');
+                icon.classList.add('fa-chevron-down');
+            }
+        });
+    }
+    
+    // Evidence & Signals collapse
+    const evidenceHeader = document.getElementById('evidenceHeader');
+    if (evidenceHeader) {
+        evidenceHeader.addEventListener('click', function() {
+            const icon = this.querySelector('.fas');
+            if (icon.classList.contains('fa-chevron-down')) {
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+            } else {
+                icon.classList.remove('fa-chevron-up');
+                icon.classList.add('fa-chevron-down');
+            }
+        });
+    }
+    
+    // Initialize tabs
+    var tabElements = document.querySelectorAll('#googleSearchTabs button');
+    tabElements.forEach(function(tabEl) {
+        tabEl.addEventListener('click', function(event) {
+            event.preventDefault();
+            var tabTrigger = new bootstrap.Tab(tabEl);
+            tabTrigger.show();
+        });
+    });
+});
+</script>
+
+<!-- Leaflet CSS for maps - only loaded on result page -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+      crossorigin="" />
+
+<!-- Leaflet JavaScript for maps -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" 
+        crossorigin=""
+        defer></script>
+
+<!-- Google Maps API (conditionally loaded when needed and API key available) -->
+{% if google_maps_api_key %}
+<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&callback=Function.prototype" async defer></script>
+{% endif %}
+{% endblock %}
