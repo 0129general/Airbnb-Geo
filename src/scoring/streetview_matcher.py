@@ -23,6 +23,7 @@ from io import BytesIO
 from PIL import Image
 import googlemaps
 from openai import OpenAI
+from src.utils.resilience import resilient_google_maps_call, resilient_openai_call, resilience_manager
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,7 @@ class StreetViewMatcher:
         """Check if both required APIs are available"""
         return bool(self.google_maps_key and self.openai_api_key)
     
+    @resilient_google_maps_call
     def get_street_view_image(self, address: str, size: str = "640x640") -> Optional[bytes]:
         """
         Fetch Street View image for a given address
@@ -84,6 +86,7 @@ class StreetViewMatcher:
             logger.error(f"Error fetching Street View for {address}: {e}")
             return None
     
+    @resilient_google_maps_call
     def get_multiple_street_views(self, address: str, angles: List[int] = None) -> List[bytes]:
         """
         Get Street View images from multiple angles for better comparison
@@ -125,6 +128,7 @@ class StreetViewMatcher:
             logger.error(f"Error fetching multiple Street Views: {e}")
             return []
     
+    @resilient_openai_call
     def compare_images_with_gpt4(self, airbnb_photos: List[str], streetview_image: bytes, address: str) -> Dict:
         """
         Use GPT-4 Vision to compare Airbnb photos with Street View image
