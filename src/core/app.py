@@ -592,6 +592,7 @@ def quick_verify_extraction(url, timeout=10):
         visual_confidence_added = False
         vision_future = None
         executor = None
+        coords = None  # Define coords outside try block to prevent UnboundLocalError
         
         if vision_analyzer and location_data.get('photos'):
             remaining_time = max(2, timeout - (time.time() - start_time))
@@ -601,7 +602,6 @@ def quick_verify_extraction(url, timeout=10):
                     photos_to_check = location_data['photos'][:3]
                     logger.info(f"Quick verify: Enhanced ASYNC analysis of {len(photos_to_check)} photos")
                     
-                    coords = None
                     if location_data.get('latitude') and location_data.get('longitude'):
                         coords = (location_data['latitude'], location_data['longitude'])
                     
