@@ -220,7 +220,8 @@ class JobQueue(db.Model):
         pending = cls.query.filter_by(status='pending').count()
         processing = cls.query.filter_by(status='processing').count()
         completed_today = cls.query.filter(
-            cls.status == 'completed',
+            cls.status == 'completed'
+        ).filter(
             cls.completed_at > datetime.utcnow() - timedelta(hours=24)
         ).count()
         failed = cls.query.filter_by(status='failed').filter(
@@ -239,7 +240,8 @@ class JobQueue(db.Model):
         """Mark jobs as failed if they've been processing too long"""
         timeout_cutoff = datetime.utcnow() - timedelta(minutes=timeout_minutes)
         stale_jobs = cls.query.filter(
-            cls.status == 'processing',
+            cls.status == 'processing'
+        ).filter(
             cls.last_activity < timeout_cutoff
         ).all()
         
