@@ -299,20 +299,28 @@ def apify_fallback(listing_url: str) -> Dict[str, Any]:
     
     try:
         # Import basic scraper module
-        from src.extraction.scraper import scrape_basic_info
+        from src.extraction.scraper import get_airbnb_location_data
         
         # Use basic scraper as fallback
-        result = scrape_basic_info(listing_url)
-        result['fallback_used'] = True
-        result['fallback_method'] = 'basic_scraper'
-        result['apify_success'] = False
+        result = get_airbnb_location_data(listing_url)
+        if result:
+            result['fallback_used'] = True
+            result['fallback_method'] = 'basic_scraper'
+            result['apify_success'] = False
+        else:
+            result = {
+                'fallback_used': True,
+                'fallback_method': 'basic_scraper',
+                'apify_success': False,
+                'error': 'Basic scraper returned no data'
+            }
         
         return result
         
     except Exception as e:
         logger.error(f"Basic scraper fallback also failed: {str(e)}")
         return {
-            'error': 'Both Apify and basic scraper failed',
+            'error': f'Both Apify and basic scraper failed: {str(e)}',
             'fallback_used': True,
             'fallback_method': 'basic_scraper_failed',
             'apify_success': False

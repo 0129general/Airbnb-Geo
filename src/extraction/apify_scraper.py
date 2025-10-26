@@ -11,6 +11,7 @@ import logging
 import requests
 from typing import Dict, Any, Optional, List
 from urllib.parse import urlparse
+from src.utils.resilience import resilient_apify_call, resilience_manager
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -58,6 +59,7 @@ class ApifyScraper:
             return match.group(1)
         return None
     
+    @resilient_apify_call
     def run_actor(self, listing_url: str, max_wait_seconds: int = 25) -> Optional[Dict[str, Any]]:
         """
         Run the Apify Airbnb scraper actor and wait for results.
