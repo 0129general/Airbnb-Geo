@@ -443,29 +443,83 @@ def get_metrics_summary():
     # Update system metrics
     update_system_metrics()
     
-    # Collect current metric values
+    # Helper function to safely get metric value
+    def get_counter_total(counter):
+        """Safely get total value from a Counter metric."""
+        total = 0
+        try:
+            # Collect all samples from the counter
+            for metric in counter.collect():
+                for sample in metric.samples:
+                    # For counters, we want the _total sample
+                    if sample.name.endswith('_total'):
+                        total += sample.value
+        except Exception:
+            pass
+        return total
+    
+    def get_gauge_value(gauge):
+        """Safely get current value from a Gauge metric."""
+        try:
+            # Collect samples from the gauge
+            for metric in gauge.collect():
+                for sample in metric.samples:
+                    # Return the first sample value (gauges typically have one value)
+                    return sample.value
+        except Exception:
+            pass
+        return 0
+    
+    def get_counter_with_labels_total(counter):
+        """Safely get total value from a Counter with labels."""
+        total = 0
+        try:
+            # Collect all samples from the counter
+            for metric in counter.collect():
+                for sample in metric.samples:
+                    # Sum all labeled values
+                    if sample.name.endswith('_total'):
+                        total += sample.value
+        except Exception:
+            pass
+        return total
+    
+    def get_gauge_with_labels_total(gauge):
+        """Safely get total value from a Gauge with labels."""
+        total = 0
+        try:
+            # Collect all samples from the gauge
+            for metric in gauge.collect():
+                for sample in metric.samples:
+                    # Sum all labeled values for gauges (e.g., active jobs by type)
+                    total += sample.value
+        except Exception:
+            pass
+        return total
+    
+    # Collect current metric values using proper prometheus-client API
     summary = {
         'verification': {
-            'total_requests': sum(verification_counter._metrics.values()) if hasattr(verification_counter, '_metrics') else 0,
-            'latest_confidence': confidence_gauge._value if hasattr(confidence_gauge, '_value') else 0,
+            'total_requests': get_counter_with_labels_total(verification_counter),
+            'latest_confidence': get_gauge_value(confidence_gauge),
         },
         'system': {
-            'cpu_usage': cpu_usage._value if hasattr(cpu_usage, '_value') else 0,
-            'memory_usage': memory_usage._value if hasattr(memory_usage, '_value') else 0,
-            'memory_bytes': memory_bytes._value if hasattr(memory_bytes, '_value') else 0,
-            'disk_usage': disk_usage._value if hasattr(disk_usage, '_value') else 0,
+            'cpu_usage': get_gauge_value(cpu_usage),
+            'memory_usage': get_gauge_value(memory_usage),
+            'memory_bytes': get_gauge_value(memory_bytes),
+            'disk_usage': get_gauge_value(disk_usage),
         },
         'background_jobs': {
-            'active': sum(active_jobs._metrics.values()) if hasattr(active_jobs, '_metrics') else 0,
-            'completed': sum(job_completions._metrics.values()) if hasattr(job_completions, '_metrics') else 0,
+            'active': get_gauge_with_labels_total(active_jobs),
+            'completed': get_counter_with_labels_total(job_completions),
         },
         'database': {
-            'total_operations': sum(db_operations._metrics.values()) if hasattr(db_operations, '_metrics') else 0,
-            'active_connections': db_connections._value if hasattr(db_connections, '_value') else 0,
+            'total_operations': get_counter_with_labels_total(db_operations),
+            'active_connections': get_gauge_value(db_connections),
         },
         'external_apis': {
-            'total_calls': sum(external_api_calls._metrics.values()) if hasattr(external_api_calls, '_metrics') else 0,
-            'total_errors': sum(api_errors._metrics.values()) if hasattr(api_errors, '_metrics') else 0,
+            'total_calls': get_counter_with_labels_total(external_api_calls),
+            'total_errors': get_counter_with_labels_total(api_errors),
         }
     }
     
