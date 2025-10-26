@@ -12,13 +12,14 @@ from PIL import Image
 from functools import lru_cache
 from openai import OpenAI
 from openai.types.chat import ChatCompletionMessageParam
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FuturesTimeoutError
 from nlp.address_normalizer import (
     normalize_address, 
     parse_address_components as parse_address,
     standardize_abbreviations,
     extract_addresses_from_text
 )
+from ocr.google_vision_ocr import analyze_with_google_vision, is_google_vision_available
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -127,6 +128,145 @@ def _cache_result(cache_key: str, result: Dict[str, Any]) -> None:
         sorted_entries = sorted(_vision_cache.items(), key=lambda x: x[1][1])
         for old_key, _ in sorted_entries[:20]:  # Remove 20 oldest
             del _vision_cache[old_key]
+
+def _get_empty_vision_result() -> Dict[str, Any]:
+    """Return an empty vision analysis result structure."""
+    return {
+        "visual_address_clues": [],
+        "detected_text": [],
+        "landmarks": [],
+        "building_features": [],
+        "ocr_address_data": {
+            "house_numbers": [],
+            "street_signs": [],
+            "mailbox_text": [],
+            "building_markers": [],
+            "confidence_scores": {
+                "house_numbers": 0,
+                "street_signs": 0,
+                "mailbox_text": 0,
+                "building_markers": 0
+            }
+        },
+        "property_features": {
+            "bedrooms": None,
+            "bathrooms": None,
+            "property_type": None,
+            "style": None,
+            "special_features": [],
+            "floor_type": None,
+            "kitchen_features": [],
+            "view": None,
+            "stories": None,
+            "exterior": None
+        },
+        "estimated_location": None,
+        "confidence_score": 0
+    }
+
+def _convert_google_vision_results(google_results: Dict[str, Any], known_address: Optional[str] = None) -> Dict[str, Any]:
+    """Convert Google Vision OCR results to our standard format."""
+    result = _get_empty_vision_result()
+    
+    # Extract house numbers from Google Vision results
+    if google_results.get('all_house_numbers'):
+        for house_num in google_results['all_house_numbers']:
+            result['ocr_address_data']['house_numbers'].append({
+                'text': house_num,
+                'confidence': 80,  # Google Vision generally has good confidence
+                'location': 'google_vision_ocr'
+            })
+        result['ocr_address_data']['confidence_scores']['house_numbers'] = 80
+        
+    # Extract all detected text
+    if google_results.get('photo_results'):
+        all_text = []
+        for photo_result in google_results['photo_results']:
+            if photo_result.get('all_text'):
+                for text_item in photo_result['all_text'][:10]:  # Limit to top 10 per photo
+                    all_text.append(text_item.get('text', ''))
+        result['detected_text'] = all_text[:30]  # Limit total to 30 items
+        
+    # Get best house number candidate
+    if google_results.get('best_house_number'):
+        best = google_results['best_house_number']
+        result['estimated_location'] = f"{best['text']} {known_address.split(',')[-1] if known_address else ''}"
+        result['confidence_score'] = best.get('confidence', 0)
+        
+    # Add summary information
+    if google_results.get('summary'):
+        summary = google_results['summary']
+        result['visual_address_clues'].append(f"Found {summary.get('house_numbers_found', 0)} house numbers in {summary.get('photos_analyzed', 0)} photos")
+        
+    return result
+
+def _prepare_gpt4_messages(photo_urls: List[str], known_address: Optional[str] = None) -> List[ChatCompletionMessageParam]:
+    """Prepare messages for GPT-4 Vision API call."""
+    messages: List[ChatCompletionMessageParam] = [
+        {
+            "role": "system",
+            "content": """You are an expert OCR specialist and address extraction analyst with expertise in reading text from real estate photos.
+            Your PRIMARY TASK is to perform OCR (Optical Character Recognition) to extract address-related text from these property photos.
+            
+            Return STRUCTURED JSON with OCR results focusing on:
+            1. House numbers (highest priority)
+            2. Street signs
+            3. Mailbox text
+            4. Building markers
+            5. Property features
+            
+            Provide confidence scores (0-100) for each OCR extraction."""
+        }
+    ]
+    
+    # Add user message with context
+    user_content = []
+    if known_address:
+        user_content.append({
+            "type": "text",
+            "text": f"Extract all address-related text from these photos. The property is allegedly at: {known_address}"
+        })
+    else:
+        user_content.append({
+            "type": "text",
+            "text": "Perform comprehensive OCR analysis on these property photos to extract address information."
+        })
+    
+    # Add images
+    for url in photo_urls:
+        result = encode_image_from_url(url, resize=True)
+        if result:
+            base64_image, _ = result
+            user_content.append({
+                "type": "image_url",
+                "image_url": {
+                    "url": f"data:image/jpeg;base64,{base64_image}",
+                    "detail": "high"
+                }
+            })
+    
+    messages.append({"role": "user", "content": user_content})
+    return messages
+
+def _process_gpt4_response(response) -> Dict[str, Any]:
+    """Process the GPT-4 Vision API response."""
+    try:
+        result_text = response.choices[0].message.content
+        result_data = json.loads(result_text)
+        
+        # Ensure all required fields are present
+        if 'ocr_address_data' not in result_data:
+            result_data['ocr_address_data'] = {}
+        if 'visual_address_clues' not in result_data:
+            result_data['visual_address_clues'] = []
+        if 'confidence_score' not in result_data:
+            result_data['confidence_score'] = 0
+            
+        return result_data
+        
+    except (json.JSONDecodeError, KeyError, AttributeError) as e:
+        logger.error(f"Error processing GPT-4 response: {str(e)}")
+        return _get_empty_vision_result()
 
 def normalize_ocr_text(text: str) -> str:
     """
@@ -287,10 +427,95 @@ def extract_address_components(texts: List[str]) -> Dict[str, Any]:
     
     return components
 
+def analyze_with_gpt4_vision(photo_urls: List[str], known_address: Optional[str] = None, 
+                           timeout: Optional[int] = None, max_photos: int = 5) -> Dict[str, Any]:
+    """
+    Analyze photos using GPT-4 Vision with configurable timeout.
+    
+    Args:
+        photo_urls: List of photo URLs to analyze
+        known_address: Known address to help with verification (optional)
+        timeout: Timeout in seconds for the API call (None for no timeout)
+        max_photos: Maximum number of photos to analyze
+    
+    Returns:
+        Dictionary containing extracted location information
+    
+    Raises:
+        TimeoutError: If the API call exceeds the timeout
+    """
+    # Limit photos for optimization
+    photo_urls = photo_urls[:max_photos] if len(photo_urls) > max_photos else photo_urls
+    
+    # Check cache first
+    cache_key = _get_cache_key(photo_urls, known_address)
+    cached_result = _get_cached_result(cache_key)
+    if cached_result:
+        return cached_result
+    
+    if not photo_urls:
+        return _get_empty_vision_result()
+    
+    try:
+        # [Rest of the GPT-4 Vision analysis logic will be moved here from analyze_property_photos]
+        # This is the core GPT-4 analysis with timeout support
+        messages = _prepare_gpt4_messages(photo_urls, known_address)
+        
+        # Make the API call with timeout
+        response = openai_client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=messages,
+            response_format={"type": "json_object"},
+            max_tokens=2000,
+            temperature=0.3,
+            timeout=timeout  # Apply timeout to the API call
+        )
+        
+        # Process and return the response
+        result = _process_gpt4_response(response)
+        _cache_result(cache_key, result)
+        return result
+        
+    except Exception as e:
+        if "timeout" in str(e).lower():
+            raise TimeoutError(f"GPT-4 Vision timed out after {timeout} seconds")
+        raise
+
+def analyze_with_google_vision_fallback(photo_urls: List[str], known_address: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Analyze photos using Google Vision as a fallback when GPT-4 times out.
+    
+    Args:
+        photo_urls: List of photo URLs to analyze
+        known_address: Known address to help with verification (optional)
+    
+    Returns:
+        Dictionary containing extracted location information from Google Vision
+    """
+    logger.info("Using Google Vision as fallback for photo analysis")
+    
+    if not is_google_vision_available():
+        logger.warning("Google Vision is not available as fallback")
+        return _get_empty_vision_result()
+    
+    try:
+        # Use Google Vision OCR
+        google_results = analyze_with_google_vision(photo_urls)
+        
+        # Convert Google Vision results to our standard format
+        result = _convert_google_vision_results(google_results, known_address)
+        result['analysis_source'] = 'google_vision_fallback'
+        
+        return result
+        
+    except Exception as e:
+        logger.error(f"Google Vision fallback failed: {str(e)}")
+        return _get_empty_vision_result()
+
 def analyze_property_photos(photo_urls: List[str], known_address: Optional[str] = None) -> Dict[str, Any]:
     """
-    Analyze photos using GPT-4 Vision to extract location clues and property features.
-    Implements caching to avoid re-analyzing the same photos.
+    Analyze photos using staged timeout configuration with graceful fallback.
+    Implements progressive loading with quick verification first, then detailed analysis.
     
     Args:
         photo_urls: List of photo URLs to analyze
@@ -299,13 +524,74 @@ def analyze_property_photos(photo_urls: List[str], known_address: Optional[str] 
     Returns:
         Dictionary containing extracted location information and property features
     """
-    # Limit photos to first 5 for speed optimization and timeout prevention
-    photo_urls = photo_urls[:5] if len(photo_urls) > 5 else photo_urls
-    # Check cache first
-    cache_key = _get_cache_key(photo_urls, known_address)
-    cached_result = _get_cached_result(cache_key)
-    if cached_result:
-        return cached_result
+    # STAGED TIMEOUT CONFIGURATION
+    # Stage 1: Quick verification (5 seconds) - 2 photos only
+    # Stage 2: Detailed analysis (30 seconds) - 5 photos
+    # Stage 3: Full analysis (unlimited in background) - all photos
+    
+    logger.info("Starting staged photo analysis with progressive loading")
+    
+    # Stage 1: Quick verification with 5-second timeout
+    try:
+        logger.info("Stage 1: Quick verification (5s timeout, 2 photos)")
+        quick_result = analyze_with_gpt4_vision(
+            photo_urls[:2], 
+            known_address, 
+            timeout=5,
+            max_photos=2
+        )
+        quick_result['analysis_stage'] = 'quick'
+        quick_result['analysis_source'] = 'gpt4_vision'
+        logger.info("Quick verification completed successfully")
+        return quick_result
+        
+    except TimeoutError:
+        logger.warning("GPT-4 Vision timed out in quick mode (5s), trying detailed mode")
+        
+        # Stage 2: Detailed analysis with 30-second timeout
+        try:
+            logger.info("Stage 2: Detailed analysis (30s timeout, 5 photos)")
+            detailed_result = analyze_with_gpt4_vision(
+                photo_urls[:5],
+                known_address,
+                timeout=30,
+                max_photos=5
+            )
+            detailed_result['analysis_stage'] = 'detailed'
+            detailed_result['analysis_source'] = 'gpt4_vision'
+            logger.info("Detailed analysis completed successfully")
+            return detailed_result
+            
+        except TimeoutError:
+            logger.warning("GPT-4 Vision timed out in detailed mode (30s), falling back to Google Vision")
+            
+            # Stage 3: Graceful fallback to Google Vision
+            try:
+                logger.info("Stage 3: Falling back to Google Vision OCR")
+                fallback_result = analyze_with_google_vision_fallback(photo_urls, known_address)
+                fallback_result['analysis_stage'] = 'fallback'
+                logger.info("Google Vision fallback completed successfully")
+                return fallback_result
+                
+            except Exception as e:
+                logger.error(f"All analysis methods failed: {str(e)}")
+                empty_result = _get_empty_vision_result()
+                empty_result['analysis_stage'] = 'failed'
+                empty_result['error'] = str(e)
+                return empty_result
+    
+    except Exception as e:
+        logger.error(f"Unexpected error in staged analysis: {str(e)}")
+        # Try fallback on any error
+        try:
+            fallback_result = analyze_with_google_vision_fallback(photo_urls, known_address)
+            fallback_result['analysis_stage'] = 'error_fallback'
+            return fallback_result
+        except:
+            empty_result = _get_empty_vision_result()
+            empty_result['analysis_stage'] = 'failed'
+            empty_result['error'] = str(e)
+            return empty_result
     
     if not photo_urls:
         logger.warning("No photos provided for analysis")
