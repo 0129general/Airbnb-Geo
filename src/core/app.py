@@ -2001,6 +2001,120 @@ def api_queue_stats():
         return jsonify({'error': str(e)}), 500
 
 
+@app.route("/monitoring", methods=["GET"])
+def monitoring_dashboard():
+    """Display real-time monitoring dashboard with Prometheus metrics."""
+    try:
+        # Get metrics summary
+        from core.metrics import get_metrics_summary, alert_manager
+        metrics_summary = get_metrics_summary()
+        
+        # Get recent alerts
+        alerts = []
+        
+        # Check for high error rate
+        if metrics_summary.get('external_apis', {}).get('total_errors', 0) > 100:
+            alerts.append({
+                'type': 'warning',
+                'message': 'High API error rate detected',
+                'metric': 'external_apis.total_errors',
+                'value': metrics_summary['external_apis']['total_errors']
+            })
+        
+        # Check for high CPU usage
+        cpu_usage = metrics_summary.get('system', {}).get('cpu_usage', 0)
+        if cpu_usage > 80:
+            alerts.append({
+                'type': 'warning',
+                'message': 'High CPU usage detected',
+                'metric': 'system.cpu_usage',
+                'value': f"{cpu_usage:.1f}%"
+            })
+        
+        # Check for high memory usage
+        memory_usage = metrics_summary.get('system', {}).get('memory_usage', 0)
+        if memory_usage > 90:
+            alerts.append({
+                'type': 'danger',
+                'message': 'Critical memory usage',
+                'metric': 'system.memory_usage',
+                'value': f"{memory_usage:.1f}%"
+            })
+        
+        # Check for job queue backlog
+        active_jobs = metrics_summary.get('background_jobs', {}).get('active', 0)
+        if active_jobs > 50:
+            alerts.append({
+                'type': 'warning',
+                'message': 'High number of active background jobs',
+                'metric': 'background_jobs.active',
+                'value': active_jobs
+            })
+        
+        # Get recent verification stats from database
+        from datetime import datetime, timedelta
+        from core.models import VerificationResult, JobQueue
+        
+        # Stats for last hour
+        one_hour_ago = datetime.utcnow() - timedelta(hours=1)
+        recent_verifications = VerificationResult.query.filter(
+            VerificationResult.created_at > one_hour_ago
+        ).count()
+        
+        # Success rate calculation
+        completed_verifications = VerificationResult.query.filter(
+            VerificationResult.created_at > one_hour_ago,
+            VerificationResult.processing_status == 'completed'
+        ).count()
+        
+        success_rate = (completed_verifications / recent_verifications * 100) if recent_verifications > 0 else 0
+        
+        # Job queue stats
+        pending_jobs = JobQueue.query.filter_by(status='pending').count()
+        processing_jobs = JobQueue.query.filter_by(status='processing').count()
+        failed_jobs = JobQueue.query.filter(
+            JobQueue.status == 'failed',
+            JobQueue.completed_at > one_hour_ago
+        ).count()
+        
+        # Prepare data for the template
+        dashboard_data = {
+            'metrics': metrics_summary,
+            'alerts': alerts,
+            'stats': {
+                'recent_verifications': recent_verifications,
+                'success_rate': round(success_rate, 1),
+                'pending_jobs': pending_jobs,
+                'processing_jobs': processing_jobs,
+                'failed_jobs': failed_jobs
+            }
+        }
+        
+        return render_template("monitoring_dashboard.html", **dashboard_data)
+    
+    except Exception as e:
+        logger.error(f"Error loading monitoring dashboard: {str(e)}")
+        flash("Error loading monitoring dashboard", "danger")
+        return redirect(url_for("index"))
+
+
+@app.route("/api/monitoring/metrics", methods=["GET"])
+def monitoring_metrics_api():
+    """API endpoint for real-time metrics updates."""
+    try:
+        from core.metrics import get_metrics_summary
+        metrics = get_metrics_summary()
+        
+        # Add timestamp
+        metrics['timestamp'] = datetime.utcnow().isoformat()
+        
+        return jsonify(metrics)
+    
+    except Exception as e:
+        logger.error(f"Error getting monitoring metrics: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
 @app.errorhandler(404)
 def page_not_found(e):
     """Handle 404 errors."""
