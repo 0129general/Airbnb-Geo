@@ -2,6 +2,7 @@ import json
 import logging
 import os
 from openai import OpenAI
+from src.utils.resilience import resilient_openai_call, resilience_manager
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -12,6 +13,7 @@ logger = logging.getLogger(__name__)
 # do not change this unless explicitly requested by the user
 openai_client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
+@resilient_openai_call
 def analyze_property_description(description):
     """
     Analyzes the property description to extract location hints and important details.
@@ -87,6 +89,7 @@ def analyze_property_description(description):
             "neighborhood_insights": f"Analysis failed: {str(e)}"
         }
 
+@resilient_openai_call
 def analyze_reviews_for_location(reviews):
     """
     Analyzes guest reviews to extract location-related comments and insights.
@@ -163,6 +166,7 @@ def analyze_reviews_for_location(reviews):
             "key_location_mentions": []
         }
 
+@resilient_openai_call
 def generate_neighborhood_insights(address, latitude, longitude):
     """
     Generates insights about the neighborhood based on the address and coordinates.
@@ -238,6 +242,7 @@ def generate_neighborhood_insights(address, latitude, longitude):
             "travel_tips": []
         }
 
+@resilient_openai_call
 def compare_listed_vs_actual_location(listed_location, actual_address):
     """
     Compares the listed location from Airbnb with the actual geocoded address
