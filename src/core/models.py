@@ -3,6 +3,10 @@ from datetime import datetime, timedelta
 import json
 import logging
 import uuid
+import time
+
+# Import metrics for tracking database operations
+from core.metrics import db_operations, db_query_time
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
@@ -58,38 +62,82 @@ class VerificationResult(db.Model):
     @classmethod
     def get_by_session(cls, session_id):
         """Get verification result by session ID and update accessed_at"""
-        result = cls.query.filter_by(session_id=session_id).first()
-        if result:
-            result.accessed_at = datetime.utcnow()
-            db.session.commit()
-        return result
+        start_time = time.time()
+        try:
+            result = cls.query.filter_by(session_id=session_id).first()
+            if result:
+                result.accessed_at = datetime.utcnow()
+                db.session.commit()
+                db_operations.labels(operation='read', table='verification_results', status='success').inc()
+            else:
+                db_operations.labels(operation='read', table='verification_results', status='not_found').inc()
+            
+            # Track latency
+            db_query_time.labels(operation='read', table='verification_results').observe(time.time() - start_time)
+            return result
+        except Exception as e:
+            db_operations.labels(operation='read', table='verification_results', status='error').inc()
+            db_query_time.labels(operation='read', table='verification_results').observe(time.time() - start_time)
+            logger.error(f"Database error in get_by_session: {e}")
+            raise
     
     @classmethod
     def get_cached(cls, airbnb_url, cache_hours=24):
         """Get cached result for the same URL within cache_hours (default: 24 hours)"""
-        cutoff_time = datetime.utcnow() - timedelta(hours=cache_hours)
-        result = cls.query.filter(
-            cls.airbnb_url == airbnb_url,
-            cls.created_at > cutoff_time,
-            cls.processing_status == 'completed'  # Only return completed results
-        ).order_by(cls.created_at.desc()).first()
-        
-        if result:
-            logger.info(f"Found cached result for {airbnb_url} from {result.created_at}")
-        
-        return result
+        start_time = time.time()
+        try:
+            cutoff_time = datetime.utcnow() - timedelta(hours=cache_hours)
+            result = cls.query.filter(
+                cls.airbnb_url == airbnb_url,
+                cls.created_at > cutoff_time,
+                cls.processing_status == 'completed'  # Only return completed results
+            ).order_by(cls.created_at.desc()).first()
+            
+            if result:
+                logger.info(f"Found cached result for {airbnb_url} from {result.created_at}")
+                db_operations.labels(operation='read', table='verification_results', status='cache_hit').inc()
+            else:
+                db_operations.labels(operation='read', table='verification_results', status='cache_miss').inc()
+            
+            # Track query time
+            db_query_time.labels(operation='read', table='verification_results').observe(time.time() - start_time)
+            
+            return result
+        except Exception as e:
+            db_operations.labels(operation='read', table='verification_results', status='error').inc()
+            db_query_time.labels(operation='read', table='verification_results').observe(time.time() - start_time)
+            logger.error(f"Database error in get_cached: {e}")
+            raise
     
     @classmethod
     def cleanup_expired(cls, expiry_hours=24):
         """Delete sessions older than expiry_hours"""
-        cutoff_time = datetime.utcnow() - timedelta(hours=expiry_hours)
-        expired = cls.query.filter(cls.accessed_at < cutoff_time).all()
-        count = len(expired)
-        for result in expired:
-            db.session.delete(result)
-        db.session.commit()
-        logger.info(f"Cleaned up {count} expired verification results")
-        return count
+        start_time = time.time()
+        try:
+            cutoff_time = datetime.utcnow() - timedelta(hours=expiry_hours)
+            expired = cls.query.filter(cls.accessed_at < cutoff_time).all()
+            count = len(expired)
+            
+            for result in expired:
+                db.session.delete(result)
+            
+            db.session.commit()
+            
+            # Track cleanup metrics
+            if count > 0:
+                db_operations.labels(operation='delete', table='verification_results', status='success').inc(count)
+                logger.info(f"Cleaned up {count} expired verification results")
+            
+            # Track query time
+            db_query_time.labels(operation='delete', table='verification_results').observe(time.time() - start_time)
+            
+            return count
+        except Exception as e:
+            db_operations.labels(operation='delete', table='verification_results', status='error').inc()
+            db_query_time.labels(operation='delete', table='verification_results').observe(time.time() - start_time)
+            logger.error(f"Database error in cleanup_expired: {e}")
+            db.session.rollback()
+            raise
 
 
 class JobQueue(db.Model):

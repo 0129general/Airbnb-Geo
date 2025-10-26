@@ -17,6 +17,9 @@ import google_streetview.api
 import trafilatura
 from nlp.nlp_extractor import extract_nlp_location_data, get_best_address_from_nlp
 
+# Import metrics for tracking external API calls
+from core.metrics import external_api_calls, external_api_latency, api_errors
+
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
@@ -800,6 +803,9 @@ def get_street_view_metadata(lat, lng):
         metadata['status'] = 'NO_API_KEY'
         return metadata
     
+    # Track Street View API call start time
+    api_start_time = time.time()
+    
     try:
         # Use the initialized gmaps client
         if not gmaps:
@@ -826,11 +832,16 @@ def get_street_view_metadata(lat, lng):
         response = requests.get(base_url, params=params, timeout=5)
         data = response.json()
         
+        # Track Street View API call metrics
+        api_latency = time.time() - api_start_time
+        external_api_latency.labels(service='google_streetview', endpoint='metadata').observe(api_latency)
+        
         if data.get('status') == 'OK':
             metadata['available'] = True
             metadata['status'] = 'OK'
             metadata['panorama_id'] = data.get('pano_id')
             metadata['date'] = data.get('date')
+            external_api_calls.labels(service='google_streetview', endpoint='metadata', status='success').inc()
             
             # Calculate optimal heading (towards the property)
             # For now, we'll use a default heading of 0, but in production
@@ -861,18 +872,28 @@ def get_street_view_metadata(lat, lng):
         elif data.get('status') == 'ZERO_RESULTS':
             metadata['status'] = 'NOT_AVAILABLE'
             logger.info(f"No Street View available at {lat},{lng}")
+            external_api_calls.labels(service='google_streetview', endpoint='metadata', status='not_found').inc()
             
         else:
             metadata['status'] = data.get('status', 'UNKNOWN')
             logger.warning(f"Street View API returned status: {metadata['status']}")
+            external_api_calls.labels(service='google_streetview', endpoint='metadata', status='error').inc()
             
     except requests.exceptions.Timeout:
         metadata['status'] = 'TIMEOUT'
         logger.error("Street View API request timed out")
+        api_latency = time.time() - api_start_time
+        external_api_latency.labels(service='google_streetview', endpoint='metadata').observe(api_latency)
+        external_api_calls.labels(service='google_streetview', endpoint='metadata', status='timeout').inc()
+        api_errors.labels(service='google_streetview', error_type='timeout').inc()
         
     except Exception as e:
         metadata['status'] = 'ERROR'
         logger.error(f"Error getting Street View metadata: {e}")
+        api_latency = time.time() - api_start_time
+        external_api_latency.labels(service='google_streetview', endpoint='metadata').observe(api_latency)
+        external_api_calls.labels(service='google_streetview', endpoint='metadata', status='error').inc()
+        api_errors.labels(service='google_streetview', error_type=type(e).__name__).inc()
     
     return metadata
 

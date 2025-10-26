@@ -5,18 +5,52 @@ import time
 import threading
 import uuid
 from pathlib import Path
-from flask import Flask, render_template, request, redirect, url_for, flash, abort, jsonify, make_response
+from flask import Flask, render_template, request, redirect, url_for, flash, abort, jsonify, make_response, Response
 from urllib.parse import urlparse, urlunparse, parse_qsl, urlencode
 import csv
 from io import StringIO
 from datetime import datetime, timedelta
 from sqlalchemy import func
+from functools import wraps
+from contextlib import contextmanager
 
 # Import from new modular structure
 from extraction.scraper import get_airbnb_location_data, get_google_search_results, get_street_view_metadata
 from scoring.real_estate_searcher import RealEstateSearcher
 from core.models import db, VerificationResult, JobQueue
 from scoring.multi_signal_scorer import select_best_address
+
+# Import Prometheus metrics
+from core.metrics import (
+    # Request/Response metrics
+    http_requests_total, http_request_duration,
+    
+    # Verification metrics
+    verification_counter, verification_time, confidence_gauge, address_source_counter,
+    
+    # Background job metrics
+    active_jobs, job_completions, job_processing_time,
+    
+    # External API metrics
+    external_api_calls, external_api_latency, api_errors,
+    
+    # OCR/Vision metrics
+    ocr_operations, ocr_processing_time, ocr_confidence, images_processed,
+    
+    # Database metrics
+    db_operations, db_query_time, db_connections,
+    
+    # System metrics
+    cpu_usage, memory_usage, memory_bytes, disk_usage, app_uptime,
+    app_info, active_sessions, sessions_cleaned,
+    
+    # Helper functions
+    track_request_metrics, track_verification_metrics, track_external_api_call,
+    track_ocr_operation, update_system_metrics,
+    
+    # Generate metrics
+    generate_latest
+)
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
@@ -85,11 +119,68 @@ def background_cleanup():
             except Exception as e:
                 logger.error(f"Error in background cleanup: {e}")
 
+# Request/Response Middleware for Metrics
+@app.before_request
+def before_request():
+    """Track request start time for latency measurement."""
+    request.start_time = time.time()
+
+@app.after_request
+def after_request(response):
+    """Track HTTP request metrics after each request."""
+    # Skip metrics endpoint itself to avoid recursion
+    if request.path == '/metrics':
+        return response
+    
+    # Calculate request duration
+    request_duration = time.time() - getattr(request, 'start_time', time.time())
+    
+    # Track metrics
+    track_request_metrics(
+        method=request.method,
+        endpoint=request.endpoint or request.path,
+        status_code=response.status_code
+    )
+    
+    # Track duration
+    http_request_duration.labels(
+        method=request.method,
+        endpoint=request.endpoint or request.path
+    ).observe(request_duration)
+    
+    return response
+
+# Metrics endpoint
+@app.route("/metrics", methods=["GET"])
+def metrics():
+    """Expose Prometheus metrics."""
+    # Update system metrics before serving
+    update_system_metrics()
+    
+    # Update active sessions count
+    active_count = VerificationResult.query.filter(
+        VerificationResult.accessed_at > datetime.utcnow() - timedelta(hours=24)
+    ).count()
+    active_sessions.set(active_count)
+    
+    # Generate and return metrics
+    return Response(generate_latest(), mimetype="text/plain")
+
 # Initialize database and background thread
 def initialize_app():
     """Initialize database and start background threads"""
     with app.app_context():
         db.create_all()
+        
+        # Initialize app info metrics
+        app_info.info({
+            'version': '1.0.0',
+            'environment': os.environ.get('ENVIRONMENT', 'development'),
+            'apify_enabled': str(os.environ.get("ENABLE_APIFY", "false")),
+            'ai_enabled': str(bool(os.environ.get("OPENAI_API_KEY"))),
+            'real_estate_enabled': str(ENABLE_REAL_ESTATE_SEARCH)
+        })
+        
         # Start background cleanup thread instead of cleaning on startup
         cleanup_thread = threading.Thread(target=background_cleanup, daemon=True)
         cleanup_thread.start()
@@ -115,6 +206,10 @@ def process_in_background(session_id, continue_from_stage='initial'):
     """
     import json
     from datetime import datetime
+    
+    # Track active background job
+    active_jobs.labels(job_type='verification_background').inc()
+    job_start_time = time.time()
     
     with app.app_context():
         # Get the verification result
@@ -283,17 +378,35 @@ def process_in_background(session_id, continue_from_stage='initial'):
             
             logger.info(f"[Background] Processing completed for session {session_id}")
             
+            # Track job completion metrics
+            job_duration = time.time() - job_start_time
+            job_processing_time.labels(job_type='verification_background').observe(job_duration)
+            job_completions.labels(job_type='verification_background', status='success').inc()
+            active_jobs.labels(job_type='verification_background').dec()
+            logger.info(f"[Background] Job completed in {job_duration:.2f} seconds")
+            
         except Exception as e:
             logger.error(f"[Background] Error processing session {session_id}: {str(e)}")
             verification_result.processing_status = 'error'
             verification_result.processing_error = str(e)
             verification_result.processing_completed_at = datetime.utcnow()
             db.session.commit()
+            
+            # Track job failure metrics
+            job_duration = time.time() - job_start_time
+            job_processing_time.labels(job_type='verification_background').observe(job_duration)
+            job_completions.labels(job_type='verification_background', status='failure').inc()
+            active_jobs.labels(job_type='verification_background').dec()
+            api_errors.labels(service='background_processing', error_type=type(e).__name__).inc()
 
 def process_quick_verify_background(session_id, location_data):
     """
     Background processing for quick verify results to add Street View metadata.
     """
+    # Track active background job
+    active_jobs.labels(job_type='quick_verify_background').inc()
+    job_start_time = time.time()
+    
     with app.app_context():
         try:
             logger.info(f"[Quick Background] Starting background processing for session {session_id}")
@@ -342,6 +455,12 @@ def process_quick_verify_background(session_id, location_data):
             
             logger.info(f"[Quick Background] Completed background processing for session {session_id}")
             
+            # Track job completion metrics
+            job_duration = time.time() - job_start_time
+            job_processing_time.labels(job_type='quick_verify_background').observe(job_duration)
+            job_completions.labels(job_type='quick_verify_background', status='success').inc()
+            active_jobs.labels(job_type='quick_verify_background').dec()
+            
         except Exception as e:
             logger.error(f"[Quick Background] Error in background processing: {str(e)}")
             try:
@@ -350,6 +469,12 @@ def process_quick_verify_background(session_id, location_data):
                 db.session.commit()
             except:
                 pass
+            
+            # Track job failure metrics
+            job_duration = time.time() - job_start_time
+            job_processing_time.labels(job_type='quick_verify_background').observe(job_duration)
+            job_completions.labels(job_type='quick_verify_background', status='partial').inc()
+            active_jobs.labels(job_type='quick_verify_background').dec()
 
 def quick_verify_extraction(url, timeout=5):
     """
@@ -523,6 +648,9 @@ def extract():
         flash("Please enter an Airbnb URL on the homepage first.", "info")
         return redirect(url_for("index"))
     
+    # Track extraction start time for metrics
+    extraction_start_time = time.time()
+    
     url = request.form.get("airbnb_url", "").strip()
     analysis_mode = request.form.get("analysis_mode", "quick")
     
@@ -578,14 +706,22 @@ def extract():
         if analysis_mode == 'quick':
             # Perform quick verification with aggressive timeouts
             logger.info("Performing Quick Verify mode analysis")
-            quick_result = quick_verify_extraction(url, timeout=10)  # 10 seconds max
+            
+            # Track quick verification
+            with verification_time.labels(stage='quick_verify').time():
+                quick_result = quick_verify_extraction(url, timeout=10)  # 10 seconds max
             
             # Check if listing is not found (404)
             if quick_result.get('status') == 'not_found':
                 logger.info(f"Listing not found (404): {url}")
+                verification_counter.labels(status='not_found', mode='quick').inc()
                 return render_template("listing_unavailable.html", airbnb_url=url)
             
             if quick_result['success']:
+                # Track successful quick verification
+                verification_counter.labels(status='success', mode='quick').inc()
+                confidence_gauge.set(quick_result.get('confidence', 0))
+                
                 # Create a session for quick verify results
                 verification_result = VerificationResult.create_session(url, quick_result['location_data'])
                 verification_result.data = {
@@ -614,6 +750,8 @@ def extract():
                 # Redirect to a quick results page
                 return redirect(url_for("quick_results", session_id=verification_result.session_id))
             else:
+                # Track failed quick verification
+                verification_counter.labels(status='failure', mode='quick').inc()
                 # If quick verify fails, offer to queue for deep analysis
                 flash("Quick verification was unable to extract location data. You can queue this for deep analysis.", "warning")
                 return render_template("queue_offer.html", url=url)
@@ -632,7 +770,12 @@ def extract():
             cached_result = VerificationResult.get_cached(url, cache_hours=cache_duration)
             if cached_result:
                 logger.info(f"Using cached result for URL: {url}")
+                # Track cache hit
+                db_operations.labels(operation='cache_hit', table='verification_results', status='success').inc()
                 return redirect(url_for("results", session_id=cached_result.session_id))
+            else:
+                # Track cache miss
+                db_operations.labels(operation='cache_miss', table='verification_results', status='success').inc()
         
         logger.debug(f"Attempting to extract location data from: {url}")
         location_data = get_airbnb_location_data(url)
@@ -955,19 +1098,28 @@ def extract():
         background_thread.start()
         logger.info(f"Started background processing thread for session {verification_result.session_id}")
         
+        # Track successful extraction and overall processing time
+        extraction_duration = time.time() - extraction_start_time
+        verification_time.labels(stage='total').observe(extraction_duration)
+        verification_counter.labels(status='success', mode='thorough').inc()
+        logger.info(f"Extraction completed in {extraction_duration:.2f} seconds")
+        
         # Redirect to the results page which will show processing status
         return redirect(url_for("results", session_id=verification_result.session_id))
     
     except TimeoutError:
         logger.error("Request timeout while fetching Airbnb data")
+        verification_counter.labels(status='timeout', mode='thorough').inc()
         flash("The request took too long to complete. Please try again later.", "danger")
         return redirect(url_for("index"))
     except ConnectionError:
         logger.error("Network connection error")
+        verification_counter.labels(status='connection_error', mode='thorough').inc()
         flash("Could not connect to the Airbnb website. Please check your internet connection and try again.", "danger")
         return redirect(url_for("index"))
     except ValueError as ve:
         logger.error(f"Value error: {str(ve)}")
+        verification_counter.labels(status='value_error', mode='thorough').inc()
         flash(f"Invalid data received: {str(ve)}", "danger")
         return redirect(url_for("index"))
     except Exception as e:

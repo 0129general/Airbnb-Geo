@@ -21,6 +21,12 @@ from nlp.address_normalizer import (
 )
 from ocr.google_vision_ocr import analyze_with_google_vision, is_google_vision_available
 
+# Import metrics for tracking OCR and vision operations
+from core.metrics import (
+    ocr_operations, ocr_processing_time, ocr_confidence,
+    images_processed, external_api_calls, external_api_latency
+)
+
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -456,10 +462,19 @@ def analyze_with_gpt4_vision(photo_urls: List[str], known_address: Optional[str]
     if not photo_urls:
         return _get_empty_vision_result()
     
+    # Start tracking OCR processing time
+    start_time = time.time()
+    
     try:
+        # Track images being processed
+        images_processed.labels(processing_type='gpt4_vision').inc(len(photo_urls))
+        
         # [Rest of the GPT-4 Vision analysis logic will be moved here from analyze_property_photos]
         # This is the core GPT-4 analysis with timeout support
         messages = _prepare_gpt4_messages(photo_urls, known_address)
+        
+        # Track API call start time
+        api_start = time.time()
         
         # Make the API call with timeout
         response = openai_client.chat.completions.create(
@@ -471,12 +486,33 @@ def analyze_with_gpt4_vision(photo_urls: List[str], known_address: Optional[str]
             timeout=timeout  # Apply timeout to the API call
         )
         
+        # Track API latency
+        api_latency = time.time() - api_start
+        external_api_latency.labels(service='openai', endpoint='gpt4_vision').observe(api_latency)
+        external_api_calls.labels(service='openai', endpoint='gpt4_vision', status='success').inc()
+        
         # Process and return the response
         result = _process_gpt4_response(response)
+        
+        # Track OCR metrics
+        processing_time = time.time() - start_time
+        ocr_processing_time.labels(provider='gpt4_vision').observe(processing_time)
+        ocr_operations.labels(provider='gpt4_vision', status='success').inc()
+        
+        # Track confidence if available
+        if result.get('confidence_score'):
+            ocr_confidence.labels(provider='gpt4_vision').set(result['confidence_score'])
+        
         _cache_result(cache_key, result)
         return result
         
     except Exception as e:
+        # Track processing time and failure
+        processing_time = time.time() - start_time
+        ocr_processing_time.labels(provider='gpt4_vision').observe(processing_time)
+        ocr_operations.labels(provider='gpt4_vision', status='failure').inc()
+        external_api_calls.labels(service='openai', endpoint='gpt4_vision', status='error').inc()
+        
         if "timeout" in str(e).lower():
             raise TimeoutError(f"GPT-4 Vision timed out after {timeout} seconds")
         raise
@@ -498,7 +534,13 @@ def analyze_with_google_vision_fallback(photo_urls: List[str], known_address: Op
         logger.warning("Google Vision is not available as fallback")
         return _get_empty_vision_result()
     
+    # Start tracking processing time
+    start_time = time.time()
+    
     try:
+        # Track images being processed
+        images_processed.labels(processing_type='google_vision').inc(len(photo_urls))
+        
         # Use Google Vision OCR
         google_results = analyze_with_google_vision(photo_urls)
         
@@ -506,9 +548,23 @@ def analyze_with_google_vision_fallback(photo_urls: List[str], known_address: Op
         result = _convert_google_vision_results(google_results, known_address)
         result['analysis_source'] = 'google_vision_fallback'
         
+        # Track OCR metrics
+        processing_time = time.time() - start_time
+        ocr_processing_time.labels(provider='google_vision').observe(processing_time)
+        ocr_operations.labels(provider='google_vision', status='success').inc()
+        
+        # Track confidence if available
+        if result.get('confidence_score'):
+            ocr_confidence.labels(provider='google_vision').set(result['confidence_score'])
+        
         return result
         
     except Exception as e:
+        # Track failure metrics
+        processing_time = time.time() - start_time
+        ocr_processing_time.labels(provider='google_vision').observe(processing_time)
+        ocr_operations.labels(provider='google_vision', status='failure').inc()
+        
         logger.error(f"Google Vision fallback failed: {str(e)}")
         return _get_empty_vision_result()
 
