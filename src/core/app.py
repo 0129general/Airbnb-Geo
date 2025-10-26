@@ -274,6 +274,67 @@ def process_in_background(session_id):
             verification_result.processing_completed_at = datetime.utcnow()
             db.session.commit()
 
+def process_quick_verify_background(session_id, location_data):
+    """
+    Background processing for quick verify results to add Street View metadata.
+    """
+    with app.app_context():
+        try:
+            logger.info(f"[Quick Background] Starting background processing for session {session_id}")
+            
+            # Get the verification result
+            verification_result = VerificationResult.get_by_session(session_id)
+            if not verification_result:
+                logger.error(f"[Quick Background] Session not found: {session_id}")
+                return
+            
+            # Get current data
+            result_data = verification_result.data
+            
+            # Fetch Street View metadata if we have coordinates
+            if location_data.get('latitude') and location_data.get('longitude'):
+                try:
+                    logger.info(f"[Quick Background] Fetching Street View metadata")
+                    street_view_metadata = get_street_view_metadata(
+                        location_data['latitude'],
+                        location_data['longitude']
+                    )
+                    location_data['street_view_metadata'] = street_view_metadata
+                    
+                    if street_view_metadata.get('available'):
+                        logger.info(f"[Quick Background] Street View available - Panorama ID: {street_view_metadata.get('panorama_id')}")
+                    else:
+                        logger.info(f"[Quick Background] Street View not available at this location")
+                        
+                except Exception as sv_error:
+                    logger.error(f"[Quick Background] Error getting Street View metadata: {str(sv_error)}")
+                    street_view_metadata = {
+                        'available': False,
+                        'status': 'ERROR',
+                        'error_message': str(sv_error)
+                    }
+                    location_data['street_view_metadata'] = street_view_metadata
+            else:
+                logger.info(f"[Quick Background] No coordinates available for Street View")
+            
+            # Update the verification result with the enhanced location data
+            result_data['location_data'] = location_data
+            verification_result.data = result_data
+            verification_result.processing_status = 'completed'
+            verification_result.processing_completed_at = datetime.utcnow()
+            db.session.commit()
+            
+            logger.info(f"[Quick Background] Completed background processing for session {session_id}")
+            
+        except Exception as e:
+            logger.error(f"[Quick Background] Error in background processing: {str(e)}")
+            try:
+                verification_result.processing_status = 'completed'  # Still mark as completed even if Street View fails
+                verification_result.processing_completed_at = datetime.utcnow()
+                db.session.commit()
+            except:
+                pass
+
 def quick_verify_extraction(url, timeout=5):
     """
     Perform a quick verification extraction with minimal processing.
@@ -468,10 +529,19 @@ def extract():
                     'mode': 'quick_verify',
                     'processing_time': quick_result.get('processing_time', 0)
                 }
-                verification_result.processing_status = 'completed'
-                verification_result.processing_completed_at = datetime.utcnow()
+                verification_result.processing_status = 'processing'  # Mark as processing initially
+                verification_result.processing_started_at = datetime.utcnow()
                 db.session.add(verification_result)
                 db.session.commit()
+                
+                # Start background processing to add street view and other metadata
+                logger.info(f"Starting background processing for quick verify session: {verification_result.session_id}")
+                background_thread = threading.Thread(
+                    target=process_quick_verify_background,
+                    args=(verification_result.session_id, quick_result['location_data']),
+                    daemon=True
+                )
+                background_thread.start()
                 
                 # Redirect to a quick results page
                 return redirect(url_for("quick_results", session_id=verification_result.session_id))
