@@ -1328,6 +1328,119 @@ def quick_results(session_id):
         return redirect(url_for("index"))
 
 
+@app.route("/quick_verify", methods=["GET", "POST"])
+def quick_verify_handler():
+    """Handle quick verification requests with enhanced error handling."""
+    if request.method == "GET":
+        return render_template("quick_verify.html")
+    
+    try:
+        airbnb_url = request.form.get("airbnb_url", "").strip()
+        
+        # URL validation
+        if not airbnb_url:
+            flash("Please provide an Airbnb URL.", "warning")
+            return redirect(url_for("quick_verify_handler"))
+        
+        # Validate URL format
+        import re
+        airbnb_pattern = re.compile(r'^https?://(www\.)?airbnb\.(com|[a-z]{2,3})/rooms/\d+', re.IGNORECASE)
+        if not airbnb_pattern.match(airbnb_url):
+            flash("Please enter a valid Airbnb listing URL (e.g., https://www.airbnb.com/rooms/123456)", "warning")
+            return redirect(url_for("quick_verify_handler"))
+        
+        # Generate session ID
+        session_id = str(uuid.uuid4())
+        
+        # Create or update verification result in database
+        verification_result = VerificationResult.get_or_create(
+            session_id=session_id,
+            airbnb_url=airbnb_url,
+            analysis_mode="quick_verify"
+        )
+        
+        # Update status to processing
+        verification_result.processing_status = "processing"
+        db.session.commit()
+        
+        # Perform quick verification with timeout
+        logger.info(f"Starting quick verification for {airbnb_url}")
+        
+        try:
+            result = quick_verify_extraction(airbnb_url, timeout=10)
+            
+            # Check if listing was not found
+            if result.get('status') == 'not_found':
+                verification_result.processing_status = "not_found"
+                verification_result.processing_error = result.get('message', 'Listing not found')
+                verification_result.data = result
+                db.session.commit()
+                
+                flash("This Airbnb listing is no longer available or has been removed.", "info")
+                return redirect(url_for("index"))
+            
+            # Check for errors
+            if not result.get('success'):
+                error_msg = result.get('message', 'Verification failed')
+                verification_result.processing_status = "error"
+                verification_result.processing_error = error_msg
+                verification_result.data = result
+                db.session.commit()
+                
+                flash(f"Unable to verify this listing: {error_msg}", "warning")
+                return redirect(url_for("quick_verify_handler"))
+            
+            # Add original URL to result
+            result['original_url'] = airbnb_url
+            
+            # Store successful result
+            verification_result.data = result
+            verification_result.processing_status = "complete"
+            verification_result.processing_error = None
+            db.session.commit()
+            
+            # Log the verification
+            confidence = result.get('confidence', 0)
+            status = result.get('status', 'unknown')
+            logger.info(f"Quick verification complete for {airbnb_url} - Status: {status}, Confidence: {confidence}%")
+            
+            # Add appropriate flash message based on confidence
+            if confidence >= 75:
+                flash(f"✓ Location verified with {confidence}% confidence!", "success")
+            elif confidence >= 50:
+                flash(f"Location identified with {confidence}% confidence. Consider deep analysis for better accuracy.", "info")
+            else:
+                flash(f"Low confidence result ({confidence}%). We recommend queuing for deep analysis.", "warning")
+            
+            # Redirect to results page
+            return redirect(url_for("quick_results", session_id=session_id))
+            
+        except TimeoutError:
+            verification_result.processing_status = "timeout"
+            verification_result.processing_error = "Verification timed out. Please try again."
+            db.session.commit()
+            
+            flash("The verification process took too long. Please try again or use Deep Analysis mode.", "warning")
+            return redirect(url_for("quick_verify_handler"))
+        
+        except Exception as ve:
+            # Specific verification error
+            logger.error(f"Verification error for {airbnb_url}: {ve}")
+            verification_result.processing_status = "error"
+            verification_result.processing_error = str(ve)
+            db.session.commit()
+            
+            flash(f"Verification error: {str(ve)}", "danger")
+            return redirect(url_for("quick_verify_handler"))
+        
+    except Exception as e:
+        logger.error(f"Error in quick verification handler: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
+        
+        flash("An unexpected error occurred. Please try again or contact support.", "danger")
+        return redirect(url_for("quick_verify_handler"))
+
 @app.route("/queue_double_check", methods=["POST"])
 def queue_double_check():
     """Add a double-check job to the processing queue."""
