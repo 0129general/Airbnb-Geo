@@ -85,13 +85,19 @@ def background_cleanup():
             except Exception as e:
                 logger.error(f"Error in background cleanup: {e}")
 
-# Create database tables and start background cleanup
-with app.app_context():
-    db.create_all()
-    # Start background cleanup thread instead of cleaning on startup
-    cleanup_thread = threading.Thread(target=background_cleanup, daemon=True)
-    cleanup_thread.start()
-    logger.info("Background cleanup thread started - runs every hour")
+# Initialize database and background thread
+def initialize_app():
+    """Initialize database and start background threads"""
+    with app.app_context():
+        db.create_all()
+        # Start background cleanup thread instead of cleaning on startup
+        cleanup_thread = threading.Thread(target=background_cleanup, daemon=True)
+        cleanup_thread.start()
+        logger.info("Background cleanup thread started - runs every hour")
+
+# Only initialize if running directly (not when imported by gunicorn)
+if __name__ == "__main__":
+    initialize_app()
 
 @app.route("/", methods=["GET"])
 def index():
