@@ -164,6 +164,15 @@ def metrics():
     ).count()
     active_sessions.set(active_count)
     
+    # Update cache metrics
+    from utils.location_cache import update_cache_metrics, get_cache
+    update_cache_metrics()
+    
+    # Log cache stats for monitoring
+    cache_stats = get_cache().get_stats()
+    logger.info(f"Cache stats: hit_rate={cache_stats['hit_rate']:.1f}%, hits={cache_stats['hits']}, "
+                f"misses={cache_stats['misses']}, size={cache_stats['cache_size']}")
+    
     # Generate and return metrics
     return Response(generate_latest(), mimetype="text/plain")
 
@@ -484,12 +493,22 @@ def quick_verify_extraction(url, timeout=10):
     """
     Perform a quick verification extraction with enhanced validation and accuracy.
     Returns in 10 seconds maximum with calibrated confidence level.
+    Now with caching and async vision analysis for improved performance.
     """
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
+    
     try:
         start_time = time.time()
         
-        # Try to get basic location data with timeout
+        # Try to get basic location data with timeout (will use cache automatically)
         location_data = get_airbnb_location_data(url)
+        
+        # Log if data came from cache
+        if location_data and location_data.get('_from_cache'):
+            logger.info(f"Quick verify using CACHED data for: {url[:50]}...")
+            # Remove cache metadata from result
+            location_data.pop('_from_cache', None)
+            location_data.pop('_cache_timestamp', None)
         
         # Check if the listing is no longer available (404)
         if location_data and location_data.get("status_code") == 404:
@@ -569,22 +588,35 @@ def quick_verify_extraction(url, timeout=10):
             confidence_factors.append('valid_coordinates')
             evidence_quality['coordinates'] = 'verified'
         
-        # Quick visual analysis (max 20 points) - enhanced
+        # Quick visual analysis (max 20 points) - enhanced with async execution
         visual_confidence_added = False
+        vision_future = None
+        executor = None
+        
         if vision_analyzer and location_data.get('photos'):
             remaining_time = max(2, timeout - (time.time() - start_time))
             if remaining_time > 2:
                 try:
                     # Analyze first 3 photos for better accuracy
                     photos_to_check = location_data['photos'][:3]
-                    logger.info(f"Quick verify: Enhanced analysis of {len(photos_to_check)} photos")
+                    logger.info(f"Quick verify: Enhanced ASYNC analysis of {len(photos_to_check)} photos")
                     
                     coords = None
                     if location_data.get('latitude') and location_data.get('longitude'):
                         coords = (location_data['latitude'], location_data['longitude'])
                     
-                    # Quick vision analysis with timeout
-                    vision_result = vision_analyzer(photos_to_check, coords)
+                    # Execute vision analysis asynchronously with timeout
+                    executor = ThreadPoolExecutor(max_workers=1)
+                    vision_future = executor.submit(vision_analyzer, photos_to_check, coords)
+                    
+                    # Wait for result with timeout
+                    try:
+                        # Use remaining time minus 1 second for safety
+                        async_timeout = max(1, remaining_time - 1)
+                        vision_result = vision_future.result(timeout=async_timeout)
+                    except FutureTimeoutError:
+                        logger.warning(f"Vision analysis timed out after {async_timeout:.1f}s")
+                        vision_result = None
                     
                     if vision_result and vision_result.get('suggested_address'):
                         # Compare with existing address
@@ -618,6 +650,10 @@ def quick_verify_extraction(url, timeout=10):
                         
                 except Exception as e:
                     logger.warning(f"Quick vision check failed: {e}")
+                finally:
+                    # Clean up executor
+                    if executor:
+                        executor.shutdown(wait=False)
             
             # Fallback if vision didn't work
             if not visual_confidence_added and coords:

@@ -119,6 +119,45 @@ api_errors = Counter(
 )
 
 # =======================
+# CACHE METRICS
+# =======================
+
+# Counter for cache hits
+cache_hits = Counter(
+    'cache_hits_total',
+    'Total cache hits',
+    ['cache_type']  # cache_type: location_data, google_search, etc.
+)
+
+# Counter for cache misses
+cache_misses = Counter(
+    'cache_misses_total', 
+    'Total cache misses',
+    ['cache_type']
+)
+
+# Gauge for cache size
+cache_size = Gauge(
+    'cache_entries_count',
+    'Number of entries in cache',
+    ['cache_type']
+)
+
+# Gauge for cache hit rate
+cache_hit_rate = Gauge(
+    'cache_hit_rate_percent',
+    'Cache hit rate percentage',
+    ['cache_type']
+)
+
+# Counter for cache operations
+cache_operations = Counter(
+    'cache_operations_total',
+    'Total cache operations',
+    ['cache_type', 'operation']  # operation: get, set, evict, clear
+)
+
+# =======================
 # VISION/OCR METRICS
 # =======================
 

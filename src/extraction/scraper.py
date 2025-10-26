@@ -20,6 +20,9 @@ from nlp.nlp_extractor import extract_nlp_location_data, get_best_address_from_n
 # Import metrics for tracking external API calls
 from core.metrics import external_api_calls, external_api_latency, api_errors
 
+# Import caching functionality
+from utils.location_cache import cached_location_data, get_cache
+
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
@@ -441,9 +444,13 @@ SAFE_MODE = os.environ.get('SAFE_MODE', 'false').lower() == 'true'
 logger.info(f"Safe Mode {'ENABLED' if SAFE_MODE else 'DISABLED'}")
 
 
+@cached_location_data
 def get_airbnb_location_data(url):
     """
     Extract location data from an Airbnb listing URL.
+    
+    This function is now cached to avoid repeated API calls for the same URL.
+    Cache TTL is 1 hour by default.
     
     Args:
         url (str): The Airbnb listing URL
