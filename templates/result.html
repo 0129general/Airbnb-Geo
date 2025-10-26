@@ -1045,18 +1045,11 @@
                     <div class="tab-content" id="streetViewTabContent">
                         <!-- Interactive Street View Tab -->
                         <div class="tab-pane fade show active" id="interactive-view" role="tabpanel">
-                            <div id="street-view" class="rounded mb-3">
-                                <iframe 
-                                    src="https://www.google.com/maps/embed/v1/streetview?key={{ google_maps_api_key }}&location={{ location_data.latitude }},{{ location_data.longitude }}&heading={{ location_data.street_view_metadata.heading|default(0) }}&pitch=10&fov=90"
-                                    allowfullscreen
-                                    loading="lazy"
-                                    referrerpolicy="no-referrer-when-downgrade"
-                                    style="border: 0; width: 100%; height: 450px;" 
-                                    class="rounded">
-                                </iframe>
+                            <div id="street-view-panorama" class="rounded mb-3" style="width: 100%; height: 450px;">
+                                <!-- Street View will be loaded here by JavaScript -->
                             </div>
                             <div class="text-muted small">
-                                <i class="fas fa-info-circle me-1"></i> Use your mouse to pan around and explore the street view. Click and drag to look around.
+                                <i class="fas fa-info-circle me-1"></i> Use your mouse to pan around and explore the street view. Click and drag to look around. Use scroll wheel to zoom.
                             </div>
                         </div>
                         
@@ -1223,6 +1216,65 @@ function showToast(message) {
     }, 3000);
 }
 
+// Initialize Google Street View Panorama
+function initializeStreetView() {
+    {% if location_data.street_view_metadata and location_data.street_view_metadata.available and google_maps_api_key %}
+    const panoramaElement = document.getElementById('street-view-panorama');
+    if (panoramaElement && typeof google !== 'undefined' && google.maps) {
+        const lat = {{ location_data.latitude|default(0) }};
+        const lng = {{ location_data.longitude|default(0) }};
+        const heading = {{ location_data.street_view_metadata.heading|default(0) }};
+        
+        const panorama = new google.maps.StreetViewPanorama(
+            panoramaElement,
+            {
+                position: { lat: lat, lng: lng },
+                pov: {
+                    heading: heading,
+                    pitch: 0
+                },
+                zoom: 1,
+                addressControl: true,
+                linksControl: true,
+                panControl: true,
+                enableCloseButton: false,
+                fullscreenControl: true,
+                zoomControl: true,
+                visible: true
+            }
+        );
+        
+        // Add event listeners for better user experience
+        panorama.addListener('pano_changed', function() {
+            console.log('Street View panorama changed');
+        });
+        
+        // Check if panorama exists at this location
+        const streetViewService = new google.maps.StreetViewService();
+        streetViewService.getPanorama(
+            {
+                location: { lat: lat, lng: lng },
+                radius: 50
+            },
+            function(data, status) {
+                if (status === 'OK') {
+                    console.log('Street View data found');
+                } else {
+                    console.warn('No Street View coverage at this location');
+                    // Show a message to the user
+                    panoramaElement.innerHTML = '<div class="alert alert-warning m-3"><i class="fas fa-exclamation-triangle me-2"></i>No Street View coverage at this exact location. Try the static preview tab.</div>';
+                }
+            }
+        );
+    }
+    {% endif %}
+}
+
+// Fallback function for Google Maps API
+window.initStreetViewOnMapsLoad = function() {
+    initializeStreetView();
+};
+
 document.addEventListener('DOMContentLoaded', function() {
     // Copy to clipboard functionality for main address
     const copyBtn = document.getElementById('copy-address');
@@ -1295,6 +1347,11 @@ document.addEventListener('DOMContentLoaded', function() {
             tabTrigger.show();
         });
     });
+    
+    // Initialize Street View if Google Maps API is loaded
+    if (typeof google !== 'undefined' && google.maps) {
+        initializeStreetView();
+    }
 });
 </script>
 
@@ -1311,6 +1368,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <!-- Google Maps API (conditionally loaded when needed and API key available) -->
 {% if google_maps_api_key %}
-<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&callback=Function.prototype" async defer></script>
+<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&callback=initStreetViewOnMapsLoad&v=weekly" async defer></script>
 {% endif %}
 {% endblock %}
