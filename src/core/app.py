@@ -5,9 +5,10 @@ import time
 import threading
 import uuid
 from pathlib import Path
-from flask import Flask, render_template, request, redirect, url_for, flash, abort, jsonify, make_response, Response
+from flask import Flask, render_template, request, redirect, url_for, flash, abort, jsonify, make_response, Response, g
 from urllib.parse import urlparse, urlunparse, parse_qsl, urlencode
 import csv
+import json
 from io import StringIO
 from datetime import datetime, timedelta
 from sqlalchemy import func
@@ -123,7 +124,7 @@ def background_cleanup():
 @app.before_request
 def before_request():
     """Track request start time for latency measurement."""
-    request.start_time = time.time()
+    g.start_time = time.time()
 
 @app.after_request
 def after_request(response):
@@ -133,7 +134,7 @@ def after_request(response):
         return response
     
     # Calculate request duration
-    request_duration = time.time() - getattr(request, 'start_time', time.time())
+    request_duration = time.time() - getattr(g, 'start_time', time.time())
     
     # Track metrics
     track_request_metrics(
@@ -408,6 +409,7 @@ def process_quick_verify_background(session_id, location_data):
     job_start_time = time.time()
     
     with app.app_context():
+        verification_result = None  # Initialize to None
         try:
             logger.info(f"[Quick Background] Starting background processing for session {session_id}")
             
@@ -464,9 +466,11 @@ def process_quick_verify_background(session_id, location_data):
         except Exception as e:
             logger.error(f"[Quick Background] Error in background processing: {str(e)}")
             try:
-                verification_result.processing_status = 'completed'  # Still mark as completed even if Street View fails
-                verification_result.processing_completed_at = datetime.utcnow()
-                db.session.commit()
+                # Only update if we have a verification_result
+                if verification_result is not None:
+                    verification_result.processing_status = 'completed'  # Still mark as completed even if Street View fails
+                    verification_result.processing_completed_at = datetime.utcnow()
+                    db.session.commit()
             except:
                 pass
             
@@ -1143,10 +1147,10 @@ def generate_verification_urls(location_data):
     import re
     
     verification_urls = {
-        'zillow': None,
-        'realtor': None,
-        'google_maps': None,
-        'google_street_view': None
+        'zillow': '',
+        'realtor': '',
+        'google_maps': '',
+        'google_street_view': ''
     }
     
     # Get the best available address
@@ -1526,7 +1530,8 @@ def queue_dashboard():
         # Get completed jobs from last 24 hours for metrics
         cutoff_time = datetime.utcnow() - timedelta(hours=24)
         completed_jobs = JobQueue.query.filter(
-            JobQueue.status == 'completed',
+            JobQueue.status == 'completed'
+        ).filter(
             JobQueue.completed_at > cutoff_time
         ).all()
         
@@ -1540,9 +1545,11 @@ def queue_dashboard():
         avg_processing_time = sum(processing_times) / len(processing_times) if processing_times else 0
         
         # Calculate success rate
+        from sqlalchemy import or_
         total_finished = JobQueue.query.filter(
-            JobQueue.completed_at > cutoff_time,
-            JobQueue.status.in_(['completed', 'failed'])
+            JobQueue.completed_at > cutoff_time
+        ).filter(
+            or_(JobQueue.status == 'completed', JobQueue.status == 'failed')
         ).count()
         
         success_rate = (len(completed_jobs) / total_finished * 100) if total_finished > 0 else 0
@@ -1937,8 +1944,10 @@ def clear_old_jobs():
         cutoff_time = datetime.utcnow() - timedelta(days=days)
         
         # Delete old completed jobs
+        from sqlalchemy import or_
         deleted = JobQueue.query.filter(
-            JobQueue.status.in_(['completed', 'cancelled']),
+            or_(JobQueue.status == 'completed', JobQueue.status == 'cancelled')
+        ).filter(
             JobQueue.completed_at < cutoff_time
         ).delete()
         
@@ -1962,7 +1971,8 @@ def api_queue_stats():
         # Get performance metrics
         cutoff_time = datetime.utcnow() - timedelta(hours=24)
         completed_jobs = JobQueue.query.filter(
-            JobQueue.status == 'completed',
+            JobQueue.status == 'completed'
+        ).filter(
             JobQueue.completed_at > cutoff_time
         ).all()
         
@@ -1976,9 +1986,11 @@ def api_queue_stats():
         avg_processing_time = sum(processing_times) / len(processing_times) if processing_times else 0
         
         # Calculate success rate
+        from sqlalchemy import or_
         total_finished = JobQueue.query.filter(
-            JobQueue.completed_at > cutoff_time,
-            JobQueue.status.in_(['completed', 'failed'])
+            JobQueue.completed_at > cutoff_time
+        ).filter(
+            or_(JobQueue.status == 'completed', JobQueue.status == 'failed')
         ).count()
         
         success_rate = (len(completed_jobs) / total_finished * 100) if total_finished > 0 else 0
@@ -2063,7 +2075,8 @@ def monitoring_dashboard():
         
         # Success rate calculation
         completed_verifications = VerificationResult.query.filter(
-            VerificationResult.created_at > one_hour_ago,
+            VerificationResult.created_at > one_hour_ago
+        ).filter(
             VerificationResult.processing_status == 'completed'
         ).count()
         
@@ -2073,7 +2086,8 @@ def monitoring_dashboard():
         pending_jobs = JobQueue.query.filter_by(status='pending').count()
         processing_jobs = JobQueue.query.filter_by(status='processing').count()
         failed_jobs = JobQueue.query.filter(
-            JobQueue.status == 'failed',
+            JobQueue.status == 'failed'
+        ).filter(
             JobQueue.completed_at > one_hour_ago
         ).count()
         
