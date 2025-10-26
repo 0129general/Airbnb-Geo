@@ -1,1 +1,43 @@
-attached_assets/Pasted--type-service-account-project-id-geolocator-458815-private-key-id-2ac2eb895d8-1760643689862_1760643689863.txt
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Google Cloud credentials - CRITICAL SECURITY
+*.json
+*-key.json
+*-credentials.json
+service-account-*.json
+geolocator-*.json
+credentials/
+secrets/
+attached_assets/*credentials*
+attached_assets/*service-account*
+attached_assets/*key*
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Database
+*.db
+*.sqlite
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Sensitive data
+api_keys.py
+secrets.py
+config.secret.py
