@@ -190,6 +190,102 @@
                 </div>
             </div>
             
+            <!-- Street View Section -->
+            {% if location_data.street_view_metadata and location_data.street_view_metadata.available %}
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-street-view me-2" style="color: var(--portoro-primary);"></i>
+                        Google Street View
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-success mb-3">
+                        <i class="fas fa-check-circle me-2"></i>
+                        Street View imagery is available for this location
+                    </div>
+                    
+                    <!-- Embedded Street View -->
+                    <div class="street-view-container mb-3" style="height: 450px; position: relative;">
+                        <iframe
+                            width="100%"
+                            height="450"
+                            style="border:0"
+                            loading="lazy"
+                            allowfullscreen
+                            referrerpolicy="no-referrer-when-downgrade"
+                            src="https://www.google.com/maps/embed/v1/streetview?key={{ google_maps_api_key }}&location={{ location_data.latitude }},{{ location_data.longitude }}&heading={{ location_data.street_view_metadata.heading or 0 }}&pitch=0&fov=90">
+                        </iframe>
+                    </div>
+                    
+                    <!-- Controls and Info -->
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="d-flex gap-2">
+                                <a href="https://www.google.com/maps/@{{ location_data.latitude }},{{ location_data.longitude }},3a,75y,0h,90t/data=!3m6!1e1!3m4!1s{{ location_data.street_view_metadata.panorama_id }}!2e0!7i16384!8i8192" 
+                                   target="_blank" 
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-external-link-alt me-1"></i>
+                                    Open in Google Maps
+                                </a>
+                                <button class="btn btn-sm btn-outline-secondary" onclick="rotateStreetView()">
+                                    <i class="fas fa-sync-alt me-1"></i>
+                                    Rotate View
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            {% if location_data.street_view_metadata.date %}
+                            <small class="text-muted">
+                                <i class="fas fa-calendar me-1"></i>
+                                Image Date: {{ location_data.street_view_metadata.date }}
+                            </small>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    {% if location_data.street_view_metadata.panorama_id %}
+                    <div class="mt-3">
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle me-1"></i>
+                            Panorama ID: {{ location_data.street_view_metadata.panorama_id }}
+                        </small>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div class="card location-card mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-street-view me-2" style="color: var(--portoro-primary);"></i>
+                        Street View Not Available
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-warning mb-3">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Street View imagery is not available for this exact location.
+                    </div>
+                    
+                    <!-- Static Map as Fallback -->
+                    {% if google_maps_api_key and location_data.latitude and location_data.longitude %}
+                    <div class="text-center mb-3">
+                        <img src="https://maps.googleapis.com/maps/api/staticmap?center={{ location_data.latitude }},{{ location_data.longitude }}&zoom=16&size=600x300&markers=color:red%7C{{ location_data.latitude }},{{ location_data.longitude }}&key={{ google_maps_api_key }}" 
+                             alt="Property Location Map"
+                             class="img-fluid rounded"
+                             style="max-width: 100%; height: auto;">
+                    </div>
+                    {% endif %}
+                    
+                    <p class="text-muted mb-0">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Street View may not be available for all locations, especially in newer developments or private roads.
+                    </p>
+                </div>
+            </div>
+            {% endif %}
+            
             <!-- Embedded Airbnb Listing -->
             <div class="card location-card mb-4">
                 <div class="card-header" style="background-color: #FF5A5F; color: white;">

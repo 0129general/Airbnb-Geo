@@ -912,6 +912,9 @@ def quick_results(session_id):
         # Determine if we should show the queue button
         show_queue_button = confidence < 70
         
+        # Get Google Maps API key from environment
+        google_maps_api_key = os.environ.get("GOOGLE_MAPS_API_KEY", "")
+        
         return render_template("quick_result.html",
                              original_url=result_data.get('original_url', ''),
                              location_data=location_data,
@@ -921,7 +924,8 @@ def quick_results(session_id):
                              show_queue_button=show_queue_button,
                              verification_urls=verification_urls,
                              processing_time=result_data.get('processing_time', 0),
-                             session_id=session_id)
+                             session_id=session_id,
+                             google_maps_api_key=google_maps_api_key)
         
     except Exception as e:
         logger.error(f"Error retrieving quick results: {str(e)}")
