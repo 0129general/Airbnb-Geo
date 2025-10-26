@@ -51,6 +51,22 @@
                         </div>
                     </div>
 
+                    <!-- Progressive Loading Status -->
+                    <div class="card bg-light mb-3">
+                        <div class="card-body">
+                            <h6 class="card-subtitle mb-2 text-muted">Progressive Loading Status</h6>
+                            <div class="mb-2" id="quick-results-status">
+                                <i class="fas fa-circle-notch fa-spin text-primary"></i> Quick analysis (5s timeout)...
+                            </div>
+                            <div class="mb-2" id="detailed-results-status">
+                                <i class="far fa-circle text-muted"></i> Detailed analysis (30s timeout) pending
+                            </div>
+                            <div class="mb-2" id="current-address">
+                                <!-- Will be updated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                    
                     <!-- Basic Location Info -->
                     {% if location_data %}
                     <div class="card bg-light">
@@ -127,8 +143,8 @@ function checkStatus() {
         return;
     }
     
-    // Check status via AJAX
-    fetch(`/api/status/{{ session_id }}`)
+    // Check status via AJAX using the new progressive loading endpoint
+    fetch(`/api/processing-status/{{ session_id }}`)
         .then(response => response.json())
         .then(data => {
             if (data.status === 'completed') {
@@ -142,6 +158,21 @@ function checkStatus() {
                 if (data.progress) {
                     updateProgress(data.progress);
                 }
+                
+                // Update quick results status
+                if (data.has_quick_results) {
+                    document.getElementById('quick-results-status').innerHTML = 
+                        '<i class="fas fa-check-circle text-success"></i> Quick analysis complete';
+                }
+                if (data.has_detailed_results) {
+                    document.getElementById('detailed-results-status').innerHTML = 
+                        '<i class="fas fa-check-circle text-success"></i> Detailed analysis complete';
+                }
+                if (data.current_address) {
+                    document.getElementById('current-address').innerHTML = 
+                        `<strong>Current Address:</strong> ${data.current_address} (Confidence: ${data.confidence_score || 0}%)`;
+                }
+                
                 // Continue checking
                 setTimeout(checkStatus, 2000);
             }
