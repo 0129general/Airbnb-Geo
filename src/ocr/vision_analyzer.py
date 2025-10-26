@@ -1361,8 +1361,7 @@ def extract_address_from_visual_context(photos: List[str], known_coords: Optiona
         except Exception as e:
             logger.warning(f"Error during executor shutdown: {e}")
         finally:
-            # Ensure executor is fully cleaned up
-            executor._threads.clear()
+            # Executor is shutting down, no need to manually clear threads
             logger.info("Executor shutdown complete")
     
     elapsed_time = time.time() - start_time
