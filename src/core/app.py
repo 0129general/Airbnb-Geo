@@ -912,7 +912,9 @@ def extract():
         flash(f"Invalid data received: {str(ve)}", "danger")
         return redirect(url_for("index"))
     except Exception as e:
-        logger.error(f"Error extracting location data: {str(e)}")
+        import traceback
+        error_traceback = traceback.format_exc()
+        logger.error(f"Error extracting location data: {str(e)}\n{error_traceback}")
         # Provide user-friendly error messages based on error type
         if "404" in str(e):
             flash("The Airbnb listing could not be found. It may have been removed or the URL is incorrect.", "warning")
@@ -1796,7 +1798,14 @@ def page_not_found(e):
 @app.errorhandler(500)
 def server_error(e):
     """Handle 500 errors."""
-    logger.error(f"Server error: {str(e)}")
+    import traceback
+    error_traceback = traceback.format_exc()
+    logger.error(f"Server error (500): {str(e)}\nFull traceback:\n{error_traceback}")
+    
+    # In debug mode, show the actual error
+    if app.debug:
+        return f"<h1>Internal Server Error</h1><pre>{error_traceback}</pre>", 500
+    
     flash("An internal server error occurred. Please try again later.", "danger")
     return render_template("index.html", error="Server error"), 500
 
