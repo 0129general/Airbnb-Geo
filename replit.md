@@ -22,6 +22,7 @@ Preferred communication style: Simple, everyday language.
 - **NLP Extraction**: Regex-based extraction of street names, HOA names, and POIs from descriptions
 - **Multi-Signal Scoring**: Weighted algorithm combining proximity (40%), location type (20%), house number (20%), street name (10%), HOA/POI (5%), visual features (5%)
 - **Database**: SQLAlchemy ORM with session-based result storage and caching
+- **Resilience Patterns**: Circuit breaker pattern (5 failure threshold, 60s recovery), automatic retry mechanism (3 attempts with exponential backoff), and fallback strategies for all external APIs
 
 ### Frontend Architecture
 - **Template Engine**: Jinja2 templates with Bootstrap 5 for responsive UI
