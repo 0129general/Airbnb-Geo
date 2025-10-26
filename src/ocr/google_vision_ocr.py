@@ -15,6 +15,7 @@ from google.oauth2 import service_account
 import requests
 from PIL import Image
 import numpy as np
+from src.utils.resilience import resilient_google_vision_call, resilience_manager
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +63,7 @@ class GoogleVisionOCR:
             logger.error(f"Error downloading image from {url}: {str(e)}")
         return None
     
+    @resilient_google_vision_call
     def detect_text(self, image_bytes: bytes) -> Dict[str, Any]:
         """
         Detect text in image using Google Cloud Vision
@@ -70,11 +72,9 @@ class GoogleVisionOCR:
             Dictionary containing detected text, house numbers, and confidence scores
         """
         if not self.client:
-            return {
-                'error': 'Google Cloud Vision not available',
-                'house_numbers_found': [],
-                'all_text': []
-            }
+            logger.warning("Google Cloud Vision not available, using Tesseract fallback")
+            from src.ocr.tesseract_ocr import tesseract_ocr
+            return tesseract_ocr.detect_text(image_bytes)
         
         try:
             # Create Vision image object
@@ -204,13 +204,16 @@ class GoogleVisionOCR:
         
         return False
     
+    @resilient_google_vision_call
     def detect_document_text(self, image_bytes: bytes) -> Dict[str, Any]:
         """
         Alternative: Use document text detection for better structure understanding
         This can be more accurate for certain types of text
         """
         if not self.client:
-            return {'error': 'Google Cloud Vision not available'}
+            logger.warning("Google Cloud Vision not available, using Tesseract fallback")
+            from src.ocr.tesseract_ocr import tesseract_ocr
+            return tesseract_ocr.detect_text(image_bytes)
         
         try:
             image = vision.Image(content=image_bytes)
