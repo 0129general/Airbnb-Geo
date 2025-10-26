@@ -127,15 +127,18 @@ def resilient_call(
         # Apply circuit breaker
         circuit_decorator = get_circuit_breaker(service_name)
         
+        # Create the resilient function ONCE at decoration time
+        # This ensures the circuit breaker state is preserved across calls
+        @circuit_decorator
+        @retry_decorator
+        @functools.wraps(func)
+        def resilient_func(*args, **kwargs):
+            return func(*args, **kwargs)
+        
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
             try:
-                # First apply circuit breaker, then retry
-                @circuit_decorator
-                @retry_decorator
-                def resilient_func(*args, **kwargs):
-                    return func(*args, **kwargs)
-                
+                # Call the pre-created resilient function
                 return resilient_func(*args, **kwargs)
                 
             except Exception as e:
