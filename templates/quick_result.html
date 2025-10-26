@@ -1,603 +1,741 @@
 {% extends "layout.html" %}
 
 {% block content %}
-<div class="container mt-4">
+<style>
+    /* Modern Design System */
+    :root {
+        --primary-color: #6366f1;
+        --success-color: #10b981;
+        --warning-color: #f59e0b;
+        --danger-color: #ef4444;
+        --info-color: #3b82f6;
+        --dark: #1f2937;
+        --light-gray: #f3f4f6;
+        --border-radius: 12px;
+        --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+
+    /* Container Layout */
+    .quick-results-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+    }
+
+    /* Header Section */
+    .results-header {
+        background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: var(--border-radius);
+        margin-bottom: 2rem;
+        box-shadow: var(--shadow-lg);
+    }
+
+    .results-header h1 {
+        font-size: 1.875rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+
+    .back-button {
+        background: rgba(255, 255, 255, 0.2);
+        color: white;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        text-decoration: none;
+        transition: all 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .back-button:hover {
+        background: rgba(255, 255, 255, 0.3);
+        color: white;
+    }
+
+    /* Confidence Score Card */
+    .confidence-card {
+        background: white;
+        border-radius: var(--border-radius);
+        padding: 2rem;
+        box-shadow: var(--shadow-md);
+        margin-bottom: 1.5rem;
+    }
+
+    .confidence-meter {
+        position: relative;
+        margin: 1.5rem 0;
+    }
+
+    .confidence-circle {
+        width: 180px;
+        height: 180px;
+        margin: 0 auto;
+        position: relative;
+    }
+
+    .confidence-value {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 3rem;
+        font-weight: 700;
+    }
+
+    .confidence-label {
+        position: absolute;
+        top: 65%;
+        left: 50%;
+        transform: translate(-50%, 0);
+        font-size: 0.875rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        opacity: 0.7;
+    }
+
+    /* Status Badge */
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem 1.25rem;
+        border-radius: 50px;
+        font-weight: 600;
+        font-size: 0.875rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .status-verified {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        color: white;
+    }
+
+    .status-approximate {
+        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        color: white;
+    }
+
+    .status-low {
+        background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        color: white;
+    }
+
+    /* Evidence Pills */
+    .evidence-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+
+    .evidence-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.5rem 1rem;
+        background: var(--light-gray);
+        border-radius: 50px;
+        font-size: 0.875rem;
+    }
+
+    .evidence-pill.strong {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .evidence-pill.medium {
+        background: #fed7aa;
+        color: #92400e;
+    }
+
+    .evidence-pill.weak {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    /* Location Card */
+    .location-card {
+        background: white;
+        border-radius: var(--border-radius);
+        padding: 1.5rem;
+        box-shadow: var(--shadow-md);
+        margin-bottom: 1.5rem;
+    }
+
+    .location-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 2px solid var(--light-gray);
+    }
+
+    .location-card-title {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: var(--dark);
+    }
+
+    /* Address Display */
+    .address-display {
+        background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+        border-left: 4px solid var(--primary-color);
+        padding: 1rem 1.5rem;
+        border-radius: 8px;
+        margin: 1rem 0;
+    }
+
+    .address-text {
+        font-size: 1.125rem;
+        font-weight: 600;
+        color: var(--dark);
+        margin-bottom: 0.25rem;
+    }
+
+    .address-source {
+        font-size: 0.75rem;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    /* Copy Button */
+    .copy-button {
+        background: var(--primary-color);
+        color: white;
+        border: none;
+        padding: 0.625rem 1.25rem;
+        border-radius: 8px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .copy-button:hover {
+        background: #4f46e5;
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-md);
+    }
+
+    .copy-success {
+        color: var(--success-color);
+        font-size: 0.875rem;
+        margin-left: 1rem;
+        display: none;
+    }
+
+    /* Map Container */
+    .map-container {
+        position: relative;
+        width: 100%;
+        height: 400px;
+        border-radius: var(--border-radius);
+        overflow: hidden;
+        box-shadow: var(--shadow-md);
+        margin-bottom: 1.5rem;
+    }
+
+    .map-loading {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 10;
+    }
+
+    /* Street View Container */
+    .street-view-container {
+        position: relative;
+        width: 100%;
+        height: 450px;
+        border-radius: var(--border-radius);
+        overflow: hidden;
+        background: var(--light-gray);
+    }
+
+    .street-view-controls {
+        position: absolute;
+        bottom: 1rem;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 0.5rem;
+        z-index: 10;
+    }
+
+    .street-view-control {
+        background: white;
+        border: none;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        box-shadow: var(--shadow-md);
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+
+    .street-view-control:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    /* Action Cards */
+    .action-card {
+        background: white;
+        border-radius: var(--border-radius);
+        padding: 1.5rem;
+        box-shadow: var(--shadow-md);
+        margin-bottom: 1.5rem;
+        transition: all 0.3s ease;
+    }
+
+    .action-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    .action-card-icon {
+        width: 48px;
+        height: 48px;
+        background: linear-gradient(135deg, var(--primary-color) 0%, #8b5cf6 100%);
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 1.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .action-button {
+        width: 100%;
+        padding: 1rem;
+        border-radius: var(--border-radius);
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border: none;
+        margin-top: 1rem;
+    }
+
+    .action-button-primary {
+        background: linear-gradient(135deg, var(--primary-color) 0%, #8b5cf6 100%);
+        color: white;
+    }
+
+    .action-button-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    /* Loading Spinner */
+    .spinner {
+        border: 3px solid var(--light-gray);
+        border-top: 3px solid var(--primary-color);
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        .quick-results-container {
+            padding: 1rem 0.5rem;
+        }
+
+        .results-header {
+            padding: 1.5rem;
+            border-radius: 0;
+        }
+
+        .confidence-circle {
+            width: 140px;
+            height: 140px;
+        }
+
+        .confidence-value {
+            font-size: 2rem;
+        }
+
+        .map-container,
+        .street-view-container {
+            height: 300px;
+        }
+    }
+</style>
+
+<div class="quick-results-container">
+    <!-- Header Section -->
+    <div class="results-header">
+        <a href="{{ url_for('index') }}" class="back-button">
+            <i class="fas fa-arrow-left"></i> Back to Home
+        </a>
+        <h1 class="mt-3">Quick Verification Results</h1>
+        <p class="mb-0 opacity-90">Location verification completed in {{ "%.1f"|format(processing_time) }} seconds</p>
+    </div>
+
+    <!-- Main Results Grid -->
     <div class="row">
-        <div class="col-lg-8 mx-auto">
-            <!-- Header with back button -->
-            <div class="d-flex align-items-center mb-4">
-                <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm me-3">
-                    <i class="fas fa-arrow-left"></i> Back
-                </a>
-                <h1 class="h3 mb-0 fw-semibold">Quick Verification Results</h1>
-            </div>
-            
-            <!-- Quick Verification Summary -->
-            <div class="card location-card mb-4">
-                <div class="card-header">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h2 class="h5 mb-0">Verification Status</h2>
-                        <span class="badge bg-info">Quick Mode</span>
-                    </div>
+        <div class="col-lg-8">
+            <!-- Confidence Score Card -->
+            <div class="confidence-card">
+                <div class="location-card-header">
+                    <h2 class="location-card-title">Verification Confidence</h2>
+                    {% if status == 'verified' %}
+                        <span class="status-badge status-verified">
+                            <i class="fas fa-check-circle"></i> Verified
+                        </span>
+                    {% elif status == 'approximate' %}
+                        <span class="status-badge status-approximate">
+                            <i class="fas fa-exclamation-circle"></i> Approximate
+                        </span>
+                    {% elif status == 'low_confidence' %}
+                        <span class="status-badge status-low">
+                            <i class="fas fa-times-circle"></i> Low Confidence
+                        </span>
+                    {% else %}
+                        <span class="status-badge status-low">
+                            <i class="fas fa-question-circle"></i> Inconclusive
+                        </span>
+                    {% endif %}
                 </div>
-                <div class="card-body">
-                    <!-- Confidence Score Display -->
-                    <div class="text-center mb-4">
-                        <div class="confidence-meter mb-3">
-                            <div class="progress" style="height: 30px;">
-                                <div class="progress-bar 
-                                    {% if confidence >= 70 %}bg-success{% elif confidence >= 50 %}bg-warning{% else %}bg-danger{% endif %}" 
-                                    role="progressbar" 
-                                    style="width: {{ confidence }}%;" 
-                                    aria-valuenow="{{ confidence }}" 
-                                    aria-valuemin="0" 
-                                    aria-valuemax="100">
-                                    {{ confidence }}%
-                                </div>
-                            </div>
+
+                <div class="row align-items-center">
+                    <div class="col-md-4">
+                        <div class="confidence-circle">
+                            <svg viewBox="0 0 36 36" style="width: 100%; height: 100%;">
+                                <path d="M18 2.0845
+                                    a 15.9155 15.9155 0 0 1 0 31.831
+                                    a 15.9155 15.9155 0 0 1 0 -31.831"
+                                    fill="none"
+                                    stroke="#e5e7eb"
+                                    stroke-width="3"/>
+                                <path d="M18 2.0845
+                                    a 15.9155 15.9155 0 0 1 0 31.831
+                                    a 15.9155 15.9155 0 0 1 0 -31.831"
+                                    fill="none"
+                                    stroke="{% if confidence >= 70 %}#10b981{% elif confidence >= 50 %}#f59e0b{% else %}#ef4444{% endif %}"
+                                    stroke-width="3"
+                                    stroke-dasharray="{{ confidence }}, 100"/>
+                            </svg>
+                            <div class="confidence-value">{{ confidence }}%</div>
+                            <div class="confidence-label">Confidence</div>
                         </div>
-                        
-                        <!-- Status Message -->
-                        {% if status == 'verified' %}
-                            <div class="alert alert-success">
-                                <i class="fas fa-check-circle me-2"></i>
-                                <strong>Verified!</strong> We have high confidence in this location.
-                            </div>
-                        {% elif status == 'approximate' %}
-                            <div class="alert alert-warning">
-                                <i class="fas fa-exclamation-triangle me-2"></i>
-                                <strong>Approximate Location</strong> - Moderate confidence. Consider deep analysis for better accuracy.
-                            </div>
-                        {% else %}
-                            <div class="alert alert-danger">
-                                <i class="fas fa-times-circle me-2"></i>
-                                <strong>Inconclusive</strong> - Unable to verify location with quick analysis.
-                            </div>
-                        {% endif %}
-                        
-                        <!-- Processing Time -->
-                        <p class="text-muted small">
-                            <i class="fas fa-clock me-1"></i>
-                            Processed in {{ "%.1f"|format(processing_time) }} seconds
-                        </p>
                     </div>
-                    
-                    <!-- Confidence Factors -->
-                    {% if confidence_factors %}
-                    <div class="mb-3">
-                        <h6>Confidence Factors:</h6>
-                        <div class="d-flex flex-wrap gap-2">
-                            {% for factor in confidence_factors %}
-                            <span class="badge bg-light text-dark">
-                                <i class="fas fa-check-square text-success me-1"></i>
-                                {{ factor.replace('_', ' ').title() }}
-                            </span>
+                    <div class="col-md-8">
+                        <h4 class="mb-3">Evidence Quality</h4>
+                        {% if evidence_quality %}
+                        <div class="evidence-pills">
+                            {% for source, quality in evidence_quality.items() %}
+                                <span class="evidence-pill {% if quality in ['high', 'verified', 'strong'] %}strong{% elif quality in ['medium', 'present'] %}medium{% else %}weak{% endif %}">
+                                    <i class="fas fa-check-circle"></i>
+                                    {{ source|title }}: {{ quality|title }}
+                                </span>
                             {% endfor %}
                         </div>
+                        {% endif %}
+                        
+                        {% if confidence_factors %}
+                        <h5 class="mt-3 mb-2">Verification Factors</h5>
+                        <div class="evidence-pills">
+                            {% for factor in confidence_factors[:6] %}
+                                <span class="evidence-pill">
+                                    {{ factor.replace('_', ' ').title() }}
+                                </span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        {% if evidence_count %}
+                        <p class="mt-3 text-muted">
+                            <i class="fas fa-info-circle"></i>
+                            Verified using {{ evidence_count }} independent evidence source{{ 's' if evidence_count > 1 else '' }}
+                        </p>
+                        {% endif %}
                     </div>
-                    {% endif %}
                 </div>
             </div>
-            
-            <!-- Location Information -->
+
+            <!-- Location Information Card -->
             {% if location_data.address or location_data.latitude %}
-            <div class="card location-card mb-4">
-                <div class="card-header">
-                    <h2 class="h5 mb-0">Extracted Location</h2>
+            <div class="location-card">
+                <div class="location-card-header">
+                    <h2 class="location-card-title">
+                        <i class="fas fa-map-marker-alt text-danger"></i> 
+                        Extracted Location
+                    </h2>
                 </div>
-                <div class="card-body">
-                    {% if location_data.address %}
-                    <div class="mb-3">
-                        <span class="badge bg-primary location-badge">
-                            <i class="fas fa-map-marker-alt me-1"></i> Address
-                        </span>
-                        <p class="mt-2 mb-0">
-                            <strong>{{ location_data.address }}</strong>
-                        </p>
+
+                {% if location_data.address %}
+                <div class="address-display">
+                    <div class="address-text">{{ location_data.address }}</div>
+                    <div class="address-source">
+                        Source: {{ location_data.get('address_source', 'Airbnb Listing')|title }}
                     </div>
-                    {% endif %}
-                    
-                    {% if location_data.latitude and location_data.longitude %}
-                    <div class="mb-3">
-                        <span class="badge bg-info location-badge">
-                            <i class="fas fa-globe me-1"></i> Coordinates
-                        </span>
-                        <p class="mt-2 mb-0">
-                            {{ location_data.latitude }}, {{ location_data.longitude }}
-                        </p>
-                    </div>
-                    {% endif %}
                 </div>
+                <div class="d-flex align-items-center mt-3">
+                    <button class="copy-button" onclick="copyAddress('{{ location_data.address }}')">
+                        <i class="fas fa-copy"></i> Copy Address
+                    </button>
+                    <span class="copy-success" id="copy-success">
+                        <i class="fas fa-check"></i> Copied!
+                    </span>
+                </div>
+                {% endif %}
+
+                {% if location_data.latitude and location_data.longitude %}
+                <div class="mt-4">
+                    <h5 class="mb-3">Location Map</h5>
+                    <div class="map-container">
+                        <div id="map" style="width: 100%; height: 100%;"></div>
+                    </div>
+                    <p class="text-muted mt-2">
+                        <i class="fas fa-globe"></i>
+                        Coordinates: {{ location_data.latitude }}, {{ location_data.longitude }}
+                    </p>
+                </div>
+                {% endif %}
             </div>
             {% endif %}
-            
-            <!-- Queue for Double-Check Button -->
-            <div class="card location-card mb-4">
-                <div class="card-header bg-warning">
-                    <h2 class="h5 mb-0">
-                        <i class="fas fa-redo-alt me-2"></i>
-                        Double-Check Verification
-                    </h2>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted">Queue this result for double-checking with thorough batch verification:</p>
-                    <form method="POST" action="{{ url_for('queue_double_check') }}">
-                        <input type="hidden" name="airbnb_url" value="{{ original_url }}">
-                        <input type="hidden" name="session_id" value="{{ session_id }}">
-                        <button type="submit" class="btn btn-warning w-100">
-                            <i class="fas fa-plus-circle me-2"></i>
-                            Queue for Double-Check
-                        </button>
-                    </form>
-                </div>
-            </div>
-            
-            <!-- Visual Property Search with Copy Address -->
-            {% if location_data.address %}
-            <div class="card location-card mb-4">
-                <div class="card-header" style="background-color: #6c5ce7; color: white;">
-                    <h2 class="h5 mb-0">
-                        <i class="fas fa-images me-2"></i>
-                        Visual Property Verification
-                    </h2>
-                </div>
-                <div class="card-body">
-                    <!-- Copy Address Section -->
-                    <div class="mb-4 p-3 bg-light rounded">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <label class="form-label mb-0">
-                                <i class="fas fa-home me-2"></i>
-                                <strong>Property Address:</strong>
-                            </label>
-                            <button type="button" class="btn btn-sm btn-outline-primary copy-address-btn" data-address="{{ location_data.address }}">
-                                <i class="fas fa-copy me-1"></i>
-                                Copy Address
-                            </button>
-                        </div>
-                        <div class="alert alert-secondary py-2 px-3 mb-0">
-                            <code class="fs-6">{{ location_data.address }}</code>
-                        </div>
-                        <div class="copy-success-message mt-2" style="display: none;">
-                            <small class="text-success">
-                                <i class="fas fa-check-circle me-1"></i>
-                                Address copied to clipboard!
-                            </small>
-                        </div>
-                    </div>
-                    
-                    <!-- Image Search Section -->
-                    <div class="alert alert-info mb-3">
-                        <i class="fas fa-info-circle me-2"></i>
-                        Showing Google Image search for: <strong>{{ location_data.address }} pictures</strong>
-                    </div>
-                    
-                    <div class="iframe-container" style="height: 600px;">
-                        <iframe 
-                            src="https://www.google.com/search?igu=1&tbm=isch&q={{ location_data.address|urlencode }}+pictures"
-                            class="verification-iframe"
-                            title="Property image search"
-                            style="width: 100%; height: 100%; border: 1px solid #dee2e6; border-radius: 4px;">
-                            Loading property images...
-                        </iframe>
-                    </div>
-                    
-                    <div class="mt-3 text-muted">
-                        <small>
-                            <i class="fas fa-lightbulb me-1"></i>
-                            Tip: Compare these images with the Airbnb listing photos below to verify the property.
-                        </small>
-                    </div>
-                </div>
-            </div>
-            
+
             <!-- Street View Section -->
-            {% if location_data.street_view_metadata and location_data.street_view_metadata.available %}
-            <div class="card location-card mb-4">
-                <div class="card-header">
-                    <h2 class="h5 mb-0">
-                        <i class="fas fa-street-view me-2" style="color: var(--portoro-primary);"></i>
-                        Google Street View
+            {% if location_data.latitude and location_data.longitude %}
+            <div class="location-card">
+                <div class="location-card-header">
+                    <h2 class="location-card-title">
+                        <i class="fas fa-street-view text-primary"></i>
+                        Street View
                     </h2>
-                </div>
-                <div class="card-body">
-                    <div class="alert alert-success mb-3">
-                        <i class="fas fa-check-circle me-2"></i>
-                        Street View imagery is available for this location
-                    </div>
-                    
-                    <!-- Embedded Street View -->
-                    <div class="street-view-container mb-3" style="height: 450px; position: relative;">
-                        <iframe
-                            width="100%"
-                            height="450"
-                            style="border:0"
-                            loading="lazy"
-                            allowfullscreen
-                            referrerpolicy="no-referrer-when-downgrade"
-                            src="https://www.google.com/maps/embed/v1/streetview?key={{ google_maps_api_key }}&location={{ location_data.latitude }},{{ location_data.longitude }}&heading={{ location_data.street_view_metadata.heading or 0 }}&pitch=0&fov=90">
-                        </iframe>
-                    </div>
-                    
-                    <!-- Controls and Info -->
-                    <div class="row">
-                        <div class="col-md-8">
-                            <div class="d-flex gap-2">
-                                <a href="https://www.google.com/maps/@{{ location_data.latitude }},{{ location_data.longitude }},3a,75y,0h,90t/data=!3m6!1e1!3m4!1s{{ location_data.street_view_metadata.panorama_id }}!2e0!7i16384!8i8192" 
-                                   target="_blank" 
-                                   class="btn btn-sm btn-outline-primary">
-                                    <i class="fas fa-external-link-alt me-1"></i>
-                                    Open in Google Maps
-                                </a>
-                                <button class="btn btn-sm btn-outline-secondary" onclick="rotateStreetView()">
-                                    <i class="fas fa-sync-alt me-1"></i>
-                                    Rotate View
-                                </button>
-                            </div>
-                        </div>
-                        <div class="col-md-4 text-end">
-                            {% if location_data.street_view_metadata.date %}
-                            <small class="text-muted">
-                                <i class="fas fa-calendar me-1"></i>
-                                Image Date: {{ location_data.street_view_metadata.date }}
-                            </small>
-                            {% endif %}
-                        </div>
-                    </div>
-                    
-                    {% if location_data.street_view_metadata.panorama_id %}
-                    <div class="mt-3">
-                        <small class="text-muted">
-                            <i class="fas fa-info-circle me-1"></i>
-                            Panorama ID: {{ location_data.street_view_metadata.panorama_id }}
-                        </small>
-                    </div>
+                    {% if location_data.street_view_metadata and location_data.street_view_metadata.available %}
+                        <span class="badge bg-success">Available</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Processing</span>
                     {% endif %}
                 </div>
-            </div>
-            {% else %}
-            <div class="card location-card mb-4">
-                <div class="card-header">
-                    <h2 class="h5 mb-0">
-                        <i class="fas fa-street-view me-2" style="color: var(--portoro-primary);"></i>
-                        Street View Not Available
-                    </h2>
-                </div>
-                <div class="card-body">
-                    <div class="alert alert-warning mb-3">
-                        <i class="fas fa-exclamation-triangle me-2"></i>
-                        Street View imagery is not available for this exact location.
+
+                <div class="street-view-container" id="street-view-container">
+                    <div id="street-view" style="width: 100%; height: 100%;"></div>
+                    <div class="map-loading" id="street-view-loading">
+                        <div class="spinner"></div>
                     </div>
-                    
-                    <!-- Static Map as Fallback -->
-                    {% if google_maps_api_key and location_data.latitude and location_data.longitude %}
-                    <div class="text-center mb-3">
-                        <img src="https://maps.googleapis.com/maps/api/staticmap?center={{ location_data.latitude }},{{ location_data.longitude }}&zoom=16&size=600x300&markers=color:red%7C{{ location_data.latitude }},{{ location_data.longitude }}&key={{ google_maps_api_key }}" 
-                             alt="Property Location Map"
-                             class="img-fluid rounded"
-                             style="max-width: 100%; height: auto;">
-                    </div>
-                    {% endif %}
-                    
-                    <p class="text-muted mb-0">
-                        <i class="fas fa-info-circle me-1"></i>
-                        Street View may not be available for all locations, especially in newer developments or private roads.
-                    </p>
                 </div>
+
+                {% if location_data.street_view_metadata and location_data.street_view_metadata.available %}
+                <div class="mt-3">
+                    <a href="https://www.google.com/maps/@{{ location_data.latitude }},{{ location_data.longitude }},3a,75y,0h,90t" 
+                       target="_blank" 
+                       class="btn btn-outline-primary">
+                        <i class="fas fa-external-link-alt"></i> Open in Google Maps
+                    </a>
+                </div>
+                {% endif %}
             </div>
             {% endif %}
-            
-            <!-- Embedded Airbnb Listing -->
-            <div class="card location-card mb-4">
-                <div class="card-header" style="background-color: #FF5A5F; color: white;">
-                    <h2 class="h5 mb-0">
-                        <i class="fas fa-home me-2"></i>
-                        Airbnb Listing Preview
-                    </h2>
+        </div>
+
+        <!-- Sidebar Actions -->
+        <div class="col-lg-4">
+            <!-- Quick Actions -->
+            <div class="action-card">
+                <div class="action-card-icon">
+                    <i class="fas fa-search-plus"></i>
                 </div>
-                <div class="card-body">
-                    <div class="alert alert-info mb-3">
-                        <i class="fas fa-info-circle me-2"></i>
-                        The actual Airbnb listing is embedded below for easy comparison with the Google Image search results above.
-                    </div>
-                    
-                    <div class="iframe-container" style="height: 800px;">
-                        <iframe 
-                            src="{{ original_url }}"
-                            class="verification-iframe"
-                            title="Airbnb listing preview"
-                            style="width: 100%; height: 100%; border: 1px solid #dee2e6; border-radius: 4px;">
-                            Loading Airbnb listing...
-                        </iframe>
-                    </div>
-                    
-                    <div class="mt-3 d-flex justify-content-between align-items-center">
-                        <small class="text-muted">
-                            <i class="fas fa-external-link-alt me-1"></i>
-                            Source: {{ original_url }}
-                        </small>
-                        <a href="{{ original_url }}" target="_blank" class="btn btn-sm btn-outline-primary">
-                            <i class="fas fa-external-link-alt me-1"></i>
-                            Open in New Tab
-                        </a>
-                    </div>
-                </div>
+                <h3>Need More Detail?</h3>
+                <p class="text-muted">Queue this listing for comprehensive deep analysis with all verification methods.</p>
+                <form method="POST" action="{{ url_for('queue_for_deep_analysis') }}">
+                    <input type="hidden" name="airbnb_url" value="{{ original_url }}">
+                    <input type="hidden" name="session_id" value="{{ session_id }}">
+                    <button type="submit" class="action-button action-button-primary">
+                        <i class="fas fa-microscope"></i> Queue for Deep Analysis
+                    </button>
+                </form>
             </div>
-            {% endif %}
-            
-            <!-- Embedded Verification Searches -->
+
+            <!-- Verification Tools -->
             {% if location_data.address %}
-            <div class="card location-card mb-4">
-                <div class="card-header bg-success text-white">
-                    <h2 class="h5 mb-0">
-                        <i class="fas fa-check-double me-2"></i>
-                        Embedded Verification
-                    </h2>
+            <div class="action-card">
+                <div class="action-card-icon" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                    <i class="fas fa-check-double"></i>
                 </div>
-                <div class="card-body">
-                    <p class="text-muted mb-3">
-                        View search results for the extracted address directly below:
-                    </p>
-                    
-                    <!-- Tab Navigation for embedded searches -->
-                    <ul class="nav nav-tabs mb-3" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link active" id="zillow-tab" data-bs-toggle="tab" data-bs-target="#zillow-content" type="button">
-                                <i class="fas fa-search-location me-2"></i>
-                                Zillow Search
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="realtor-tab" data-bs-toggle="tab" data-bs-target="#realtor-content" type="button">
-                                <i class="fas fa-building me-2"></i>
-                                Realtor Search
-                            </button>
-                        </li>
-                    </ul>
-                    
-                    <!-- Tab Content with iframes -->
-                    <div class="tab-content">
-                        <div class="tab-pane fade show active" id="zillow-content" role="tabpanel">
-                            <div class="alert alert-info mb-2">
-                                <i class="fas fa-info-circle me-2"></i>
-                                Showing Google search for: <strong>{{ location_data.address }} site:zillow.com</strong>
-                            </div>
-                            <div class="iframe-container">
-                                <iframe 
-                                    src="https://www.google.com/search?igu=1&q={{ location_data.address|urlencode }}+site%3Azillow.com"
-                                    class="verification-iframe"
-                                    title="Zillow property search">
-                                    Loading Zillow search...
-                                </iframe>
-                            </div>
-                        </div>
-                        
-                        <div class="tab-pane fade" id="realtor-content" role="tabpanel">
-                            <div class="alert alert-info mb-2">
-                                <i class="fas fa-info-circle me-2"></i>
-                                Showing Google search for: <strong>{{ location_data.address }} site:realtor.com</strong>
-                            </div>
-                            <div class="iframe-container">
-                                <iframe 
-                                    src="https://www.google.com/search?igu=1&q={{ location_data.address|urlencode }}+site%3Arealtor.com"
-                                    class="verification-iframe"
-                                    title="Realtor property search">
-                                    Loading Realtor search...
-                                </iframe>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Airbnb Link (kept as external) -->
-                    <div class="mt-3 text-center">
-                        <a href="{{ original_url }}" target="_blank" class="btn btn-primary">
-                            <i class="fas fa-external-link-alt me-2"></i>
-                            View on Airbnb
-                        </a>
-                    </div>
-                </div>
-            </div>
-            {% else %}
-            <div class="card location-card mb-4">
-                <div class="card-header bg-warning">
-                    <h2 class="h5 mb-0">
-                        <i class="fas fa-exclamation-triangle me-2"></i>
-                        Verification Not Available
-                    </h2>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted">
-                        No address available for embedded searches. Please run deep analysis to extract the address.
-                    </p>
+                <h3>Verify Property</h3>
+                <p class="text-muted">Cross-reference this address with real estate databases.</p>
+                
+                <div class="list-group">
+                    <a href="https://www.google.com/search?q={{ location_data.address|urlencode }}+site:zillow.com" 
+                       target="_blank" 
+                       class="list-group-item list-group-item-action">
+                        <i class="fas fa-home text-primary"></i> Search on Zillow
+                    </a>
+                    <a href="https://www.google.com/search?q={{ location_data.address|urlencode }}+site:realtor.com" 
+                       target="_blank" 
+                       class="list-group-item list-group-item-action">
+                        <i class="fas fa-building text-info"></i> Search on Realtor.com
+                    </a>
+                    <a href="https://www.google.com/search?tbm=isch&q={{ location_data.address|urlencode }}" 
+                       target="_blank" 
+                       class="list-group-item list-group-item-action">
+                        <i class="fas fa-images text-success"></i> Google Images
+                    </a>
                 </div>
             </div>
             {% endif %}
-            
-            <!-- Queue for Deep Analysis Section -->
-            {% if show_queue_button %}
-            <div class="card location-card mb-4 border-warning">
-                <div class="card-header bg-warning text-dark">
-                    <h2 class="h5 mb-0">
-                        <i class="fas fa-microscope me-2"></i>
-                        Need More Accurate Results?
-                    </h2>
+
+            <!-- Original Listing -->
+            <div class="action-card">
+                <div class="action-card-icon" style="background: linear-gradient(135deg, #FF5A5F 0%, #FF385C 100%);">
+                    <i class="fas fa-home"></i>
                 </div>
-                <div class="card-body">
-                    <p class="mb-3">
-                        Quick verification provides fast results but may not be conclusive for all listings. 
-                        Queue this listing for deep analysis to get:
-                    </p>
-                    <ul class="mb-3">
-                        <li>Full AI-powered visual analysis of all photos</li>
-                        <li>Advanced OCR processing with multiple systems</li>
-                        <li>Street view verification</li>
-                        <li>Comprehensive confidence scoring</li>
-                    </ul>
-                    
-                    <form id="queue-form" method="post">
-                        <div class="mb-3">
-                            <label for="notes" class="form-label">Notes (Optional)</label>
-                            <textarea class="form-control" id="notes" name="notes" rows="2" 
-                                placeholder="Add any special instructions or context..."></textarea>
-                        </div>
-                        
-                        <button type="button" id="queue-btn" class="btn btn-warning btn-lg w-100">
-                            <i class="fas fa-plus-circle me-2"></i>
-                            Queue for Deep Analysis
-                        </button>
-                    </form>
-                    
-                    <div id="queue-status" class="mt-3" style="display: none;">
-                        <div class="alert alert-success">
-                            <i class="fas fa-check-circle me-2"></i>
-                            <strong>Queued Successfully!</strong>
-                            <p class="mb-0 mt-2">Your job has been added to the queue. Position: <span id="queue-position">-</span></p>
-                        </div>
-                    </div>
-                </div>
+                <h3>Original Listing</h3>
+                <p class="text-muted">View the original Airbnb listing for this property.</p>
+                <a href="{{ original_url }}" target="_blank" class="action-button action-button-primary">
+                    <i class="fas fa-external-link-alt"></i> View on Airbnb
+                </a>
             </div>
-            {% endif %}
-            
-            <!-- Queue Statistics -->
-            <div class="card location-card mb-4">
-                <div class="card-header">
-                    <h3 class="h6 mb-0">
-                        <i class="fas fa-list me-2"></i>
-                        Queue Status
-                    </h3>
+
+            <!-- Processing Info -->
+            <div class="action-card">
+                <div class="action-card-icon" style="background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);">
+                    <i class="fas fa-info-circle"></i>
                 </div>
-                <div class="card-body">
-                    <div id="queue-stats" class="row text-center">
-                        <div class="col">
-                            <div class="text-muted small">Pending</div>
-                            <div class="h5" id="pending-count">-</div>
-                        </div>
-                        <div class="col">
-                            <div class="text-muted small">Processing</div>
-                            <div class="h5" id="processing-count">-</div>
-                        </div>
-                        <div class="col">
-                            <div class="text-muted small">Completed Today</div>
-                            <div class="h5" id="completed-count">-</div>
-                        </div>
-                    </div>
-                </div>
+                <h3>Analysis Details</h3>
+                <ul class="list-unstyled mt-3">
+                    <li class="mb-2">
+                        <i class="fas fa-clock text-primary"></i>
+                        <strong>Processing Time:</strong> {{ "%.1f"|format(processing_time) }}s
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-bolt text-warning"></i>
+                        <strong>Mode:</strong> Quick Verification
+                    </li>
+                    {% if location_data.quick_vision_analysis %}
+                    <li class="mb-2">
+                        <i class="fas fa-eye text-info"></i>
+                        <strong>Vision Confidence:</strong> {{ location_data.quick_vision_analysis.confidence }}%
+                    </li>
+                    {% endif %}
+                    <li class="mb-2">
+                        <i class="fas fa-database text-success"></i>
+                        <strong>Evidence Sources:</strong> {{ evidence_count|default(0) }}
+                    </li>
+                </ul>
             </div>
-            
         </div>
     </div>
 </div>
 
+<!-- Scripts -->
 <script>
-// Queue job functionality
-document.addEventListener('DOMContentLoaded', function() {
-    const queueBtn = document.getElementById('queue-btn');
-    const queueStatus = document.getElementById('queue-status');
-    
-    // Copy Address functionality
-    const copyButtons = document.querySelectorAll('.copy-address-btn');
-    copyButtons.forEach(button => {
-        button.addEventListener('click', function() {
-            const address = this.getAttribute('data-address');
-            
-            // Copy to clipboard
-            navigator.clipboard.writeText(address).then(() => {
-                // Show success message
-                const successMessage = this.closest('.card-body').querySelector('.copy-success-message');
-                if (successMessage) {
-                    successMessage.style.display = 'block';
-                    
-                    // Change button temporarily
-                    const originalHtml = this.innerHTML;
-                    this.innerHTML = '<i class="fas fa-check me-1"></i> Copied!';
-                    this.classList.remove('btn-outline-primary');
-                    this.classList.add('btn-success');
-                    
-                    // Reset after 2 seconds
-                    setTimeout(() => {
-                        successMessage.style.display = 'none';
-                        this.innerHTML = originalHtml;
-                        this.classList.remove('btn-success');
-                        this.classList.add('btn-outline-primary');
-                    }, 2000);
-                }
-            }).catch(err => {
-                console.error('Failed to copy address:', err);
-                alert('Failed to copy address to clipboard');
-            });
+    // Copy address function
+    function copyAddress(address) {
+        navigator.clipboard.writeText(address).then(function() {
+            document.getElementById('copy-success').style.display = 'inline';
+            setTimeout(function() {
+                document.getElementById('copy-success').style.display = 'none';
+            }, 2000);
         });
-    });
-    
-    if (queueBtn) {
-        queueBtn.addEventListener('click', function() {
-            const notes = document.getElementById('notes').value;
-            const url = "{{ original_url }}";
-            
-            // Disable button and show loading
-            queueBtn.disabled = true;
-            queueBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Queuing...';
-            
-            // Send queue request
-            fetch('/queue_job', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
+    }
+
+    // Initialize Google Maps
+    {% if location_data.latitude and location_data.longitude and google_maps_api_key %}
+    function initMap() {
+        // Regular Map
+        const location = { lat: {{ location_data.latitude }}, lng: {{ location_data.longitude }} };
+        
+        const map = new google.maps.Map(document.getElementById("map"), {
+            zoom: 16,
+            center: location,
+            mapTypeId: 'hybrid',
+            styles: [
+                {
+                    featureType: "poi",
+                    elementType: "labels",
+                    stylers: [{ visibility: "off" }]
+                }
+            ]
+        });
+
+        const marker = new google.maps.Marker({
+            position: location,
+            map: map,
+            title: "{{ location_data.address|default('Property Location') }}",
+            animation: google.maps.Animation.DROP
+        });
+
+        // Add circle to show approximate area
+        const circle = new google.maps.Circle({
+            strokeColor: "#6366f1",
+            strokeOpacity: 0.8,
+            strokeWeight: 2,
+            fillColor: "#6366f1",
+            fillOpacity: 0.15,
+            map,
+            center: location,
+            radius: 50, // 50 meters
+        });
+
+        // Street View
+        const panorama = new google.maps.StreetViewPanorama(
+            document.getElementById("street-view"),
+            {
+                position: location,
+                pov: {
+                    heading: 0,
+                    pitch: 0,
                 },
-                body: new URLSearchParams({
-                    'airbnb_url': url,
-                    'notes': notes,
-                    'session_id': "{{ session_id }}"
-                })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    // Show success message
-                    document.getElementById('queue-position').textContent = data.position || 'N/A';
-                    queueStatus.style.display = 'block';
-                    
-                    // Hide the form
-                    document.getElementById('queue-form').style.display = 'none';
-                    
-                    // Update queue stats
-                    loadQueueStats();
-                } else {
-                    alert('Error queuing job: ' + (data.message || 'Unknown error'));
-                    // Re-enable button
-                    queueBtn.disabled = false;
-                    queueBtn.innerHTML = '<i class="fas fa-plus-circle me-2"></i>Queue for Deep Analysis';
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Failed to queue job. Please try again.');
-                // Re-enable button
-                queueBtn.disabled = false;
-                queueBtn.innerHTML = '<i class="fas fa-plus-circle me-2"></i>Queue for Deep Analysis';
-            });
+                zoom: 1,
+                addressControl: false,
+                linksControl: true,
+                panControl: true,
+                enableCloseButton: false,
+            }
+        );
+
+        // Hide loading spinner once street view loads
+        panorama.addListener("position_changed", () => {
+            document.getElementById("street-view-loading").style.display = "none";
+        });
+
+        // Check if Street View is available
+        const streetViewService = new google.maps.StreetViewService();
+        streetViewService.getPanorama({ location: location, radius: 50 }, (data, status) => {
+            if (status !== "OK") {
+                document.getElementById("street-view-container").innerHTML = 
+                    '<div class="text-center p-5"><i class="fas fa-street-view fa-3x text-muted mb-3"></i><p class="text-muted">Street View is not available for this location</p></div>';
+            }
         });
     }
-    
-    // Load queue statistics
-    function loadQueueStats() {
-        fetch('/queue_status')
-            .then(response => response.json())
-            .then(data => {
-                if (data.success && data.stats) {
-                    document.getElementById('pending-count').textContent = data.stats.pending || 0;
-                    document.getElementById('processing-count').textContent = data.stats.processing || 0;
-                    document.getElementById('completed-count').textContent = data.stats.completed_today || 0;
-                }
-            })
-            .catch(error => {
-                console.error('Error loading queue stats:', error);
-            });
+
+    // Load Google Maps API
+    function loadGoogleMaps() {
+        const script = document.createElement("script");
+        script.src = "https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initMap";
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
     }
-    
-    // Load queue stats on page load
-    loadQueueStats();
-    
-    // Refresh queue stats every 30 seconds
-    setInterval(loadQueueStats, 30000);
-});
+
+    // Load maps when page is ready
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", loadGoogleMaps);
+    } else {
+        loadGoogleMaps();
+    }
+    {% endif %}
 </script>
 {% endblock %}

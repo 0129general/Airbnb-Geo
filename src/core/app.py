@@ -1313,6 +1313,8 @@ def quick_results(session_id):
                              location_data=location_data,
                              confidence=confidence,
                              confidence_factors=result_data.get('confidence_factors', []),
+                             evidence_quality=result_data.get('evidence_quality', {}),
+                             evidence_count=result_data.get('evidence_count', 0),
                              status=status,
                              show_queue_button=show_queue_button,
                              verification_urls=verification_urls,
@@ -1372,6 +1374,50 @@ def queue_double_check():
     except Exception as e:
         logger.error(f"Error queuing double-check job: {e}")
         flash('Failed to queue for double-checking', 'error')
+        return redirect(url_for('index'))
+
+@app.route("/queue_for_deep_analysis", methods=["POST"])
+def queue_for_deep_analysis():
+    """Queue a quick verification result for comprehensive deep analysis."""
+    try:
+        airbnb_url = request.form.get('airbnb_url', '').strip()
+        session_id = request.form.get('session_id', '').strip()
+        
+        if not airbnb_url:
+            flash('URL is required', 'error')
+            return redirect(url_for('index'))
+        
+        # Check if there's already a pending job for this URL
+        existing_job = JobQueue.query.filter_by(
+            airbnb_url=airbnb_url,
+            status='pending'
+        ).first()
+        
+        if existing_job:
+            flash('This URL is already queued for analysis', 'warning')
+        else:
+            # Create a new deep analysis job
+            job = JobQueue.create_job(
+                airbnb_url=airbnb_url,
+                priority=4,  # Standard priority for deep analysis
+                analysis_mode='thorough',
+                queue_type='deep_analysis',
+                queued_by=session_id or 'quick_verify_upgrade'
+            )
+            db.session.add(job)
+            db.session.commit()
+            flash('Successfully queued for deep analysis. You will be notified when complete.', 'success')
+            logger.info(f"Queued deep analysis job {job.job_id} for URL: {airbnb_url}")
+        
+        # Redirect back to quick results
+        if session_id:
+            return redirect(url_for('quick_results', session_id=session_id))
+        else:
+            return redirect(url_for('index'))
+            
+    except Exception as e:
+        logger.error(f"Error queuing deep analysis job: {e}")
+        flash('Failed to queue for deep analysis', 'error')
         return redirect(url_for('index'))
 
 @app.route("/queue_job", methods=["POST"])
