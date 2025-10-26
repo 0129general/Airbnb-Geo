@@ -104,8 +104,15 @@ def index():
     """Render the homepage with the URL input form."""
     return render_template("index.html")
 
-def process_in_background(session_id):
-    """Process the extraction in a background thread"""
+def process_in_background(session_id, continue_from_stage='initial'):
+    """
+    Process the extraction in a background thread with staged analysis.
+    Implements unlimited timeout for comprehensive analysis.
+    
+    Args:
+        session_id: The session ID to process
+        continue_from_stage: Stage to continue from ('initial', 'quick', 'detailed')
+    """
     import json
     from datetime import datetime
     
@@ -127,8 +134,11 @@ def process_in_background(session_id):
             url = data.get('original_url')
             location_data = data.get('location_data')
             
+            # Check if we have already completed quick analysis
+            has_quick_results = data.get('quick_analysis_completed', False)
+            
             # Perform the full analysis without timeout restrictions
-            logger.info(f"Background processing starting for session {session_id}")
+            logger.info(f"Background processing starting for session {session_id} from stage: {continue_from_stage}")
             
             # Visual analysis (can take as long as needed)
             visual_analysis_results = None
@@ -453,9 +463,61 @@ def quick_verify_extraction(url, timeout=5):
         }
 
 
+@app.route("/api/processing-status/<session_id>", methods=["GET"])
+def get_processing_status(session_id):
+    """
+    API endpoint to check processing status and get incremental results.
+    Returns JSON with current status and any available results.
+    """
+    verification_result = VerificationResult.get_by_session(session_id)
+    if not verification_result:
+        return jsonify({"error": "Session not found"}), 404
+    
+    # Get current processing status
+    status = verification_result.processing_status or 'pending'
+    progress = json.loads(verification_result.processing_progress or '{}')
+    
+    # Prepare response based on status
+    response_data = {
+        "session_id": session_id,
+        "status": status,
+        "progress": progress,
+        "processing_started_at": verification_result.processing_started_at.isoformat() if verification_result.processing_started_at else None,
+        "processing_completed_at": verification_result.processing_completed_at.isoformat() if verification_result.processing_completed_at else None
+    }
+    
+    # Include partial results if available
+    if verification_result.data:
+        data = verification_result.data
+        response_data["has_quick_results"] = data.get('quick_analysis_completed', False)
+        response_data["has_detailed_results"] = data.get('detailed_analysis_completed', False)
+        response_data["has_final_results"] = status == 'completed'
+        
+        # Include address if available
+        if data.get('location_data', {}).get('address'):
+            response_data["current_address"] = data['location_data']['address']
+            response_data["confidence_score"] = data['location_data'].get('address_confidence', 0)
+            
+    # Include any extracted data if processing is complete
+    if status == 'completed' and verification_result.extracted_data:
+        try:
+            extracted = json.loads(verification_result.extracted_data)
+            response_data["visual_analysis_completed"] = bool(extracted.get('visual_analysis_results'))
+            response_data["multi_signal_completed"] = bool(extracted.get('multi_signal_result'))
+        except:
+            pass
+            
+    return jsonify(response_data)
+
 @app.route("/extract", methods=["GET", "POST"])
 def extract():
-    """Extract location data from the provided Airbnb URL."""
+    """
+    Extract location data from the provided Airbnb URL.
+    Implements PROGRESSIVE LOADING:
+    - Returns basic data immediately (within 5 seconds)
+    - Continues detailed analysis in background (30 seconds)
+    - Full analysis runs unlimited in background
+    """
     # Handle GET requests by redirecting to homepage
     if request.method == "GET":
         flash("Please enter an Airbnb URL on the homepage first.", "info")
@@ -665,31 +727,28 @@ def extract():
                             # This could indicate the address needs refinement
                             location_data['nlp_address_mismatch'] = True
         
-        # Perform initial visual analysis with Quick/Thorough mode limits
+        # PROGRESSIVE LOADING IMPLEMENTATION
+        # Stage 1: Quick verification (5 seconds max) - return immediately
         visual_analysis_results = None
+        quick_analysis_completed = False
+        
         if vision_analyzer and location_data.get('photos'):
             try:
-                # Apply photo limit based on analysis mode
-                if analysis_mode == 'thorough':
-                    max_photos_initial = 15  # Full analysis in thorough mode
-                    logger.info(f"Initial THOROUGH MODE: Analyzing up to {max_photos_initial} photos")
-                else:
-                    max_photos_initial = 5  # Limited photos in quick mode for speed
-                    logger.info(f"Initial QUICK MODE: Analyzing only {max_photos_initial} photos for speed")
+                logger.info("=== PROGRESSIVE LOADING: Starting quick verification (5s max) ===")
+                photos_to_analyze = location_data['photos'][:2]  # Only 2 photos for quick analysis
                 
-                photos_to_analyze = location_data['photos'][:max_photos_initial]
-                logger.info(f"Starting initial vision analysis on {len(photos_to_analyze)} photos...")
-                
-                # Run vision analysis without signal-based timeout (handled internally)
                 coords = None
                 if location_data.get('latitude') and location_data.get('longitude'):
                     coords = (location_data['latitude'], location_data['longitude'])
                 
                 try:
                     start_time = time.time()
+                    # Use the new staged analysis function
+                    # This will automatically try 5s timeout, then 30s, then fallback
                     visual_analysis_results = vision_analyzer(photos_to_analyze, coords)
                     elapsed = time.time() - start_time
-                    logger.info(f"Initial vision analysis completed in {elapsed:.2f} seconds")
+                    logger.info(f"Quick vision analysis completed in {elapsed:.2f} seconds")
+                    quick_analysis_completed = True
                     
                     # Update address if visual analysis found a better one
                     if visual_analysis_results and visual_analysis_results.get('suggested_address'):
