@@ -1,8 +1,28 @@
 # 🧹 Cleanup Summary
 
-This folder contains files that were moved from the project root to reduce clutter and improve organization.
+This folder contains files and folders that were moved from the project root to reduce clutter and improve organization.
 
-## 📦 Archive Files (6 files)
+## 📁 **FOLDERS MOVED (4 folders)**
+
+### 📎 attached_assets/
+- Contains development artifacts, images, text snippets, and temporary files
+- 21 files including screenshots, patches, and test data
+
+### 📊 old_results/
+- Contains previous batch processing results and Excel exports
+- Multiple batch folders and result Excel files from testing
+
+### 📤 old_uploads/
+- Contains test Excel files that were uploaded for bulk processing
+- Airbnb_URLs.xlsx, Airbnb_URLs_test.xlsx, Airbnb_URLs_test_2.xlsx
+
+### 🧪 sample_data/
+- Contains sample Excel file for testing
+- sample_airbnb_urls.xlsx
+
+## 📄 **FILES MOVED (47 files)**
+
+### 📦 Archive Files (6 files)
 - airbnb_geoscanner_upgraded_20251014_151150.zip
 - airbnb_location_verifier.zip
 - airbnb_project.zip
@@ -10,7 +30,7 @@ This folder contains files that were moved from the project root to reduce clutt
 - airbnb_verifier_complete.tar.gz
 - working_actor_config.json
 
-## 🧪 Test Files (18 files)
+### 🧪 Test Files (18 files)
 - test_address_normalizer.py
 - test_ai_pipeline_integration.py
 - test_alternative_actors.py
@@ -32,7 +52,7 @@ This folder contains files that were moved from the project root to reduce clutt
 - test_ui_features.html
 - verify_street_view_integration.py
 
-## 📄 Duplicate Documentation (9 files)
+### 📄 Duplicate Documentation (9 files)
 - COMPLETE_CODE.md
 - COMPLETE_CODEBASE_FOR_CHATGPT.md
 - COMPLETE_CODEBASE_FOR_CHATGPT.txt
@@ -42,7 +62,7 @@ This folder contains files that were moved from the project root to reduce clutt
 - project_code.txt
 - project_files.txt
 
-## 📜 Old Scripts (8 files)
+### 📜 Old Scripts (8 files)
 - create_download.py
 - create_download_package.py
 - download_code.py
@@ -53,18 +73,18 @@ This folder contains files that were moved from the project root to reduce clutt
 - start_worker.sh
 - stop_worker.sh
 
-## 🖼️ Screenshots/Images (5 files)
+### 🖼️ Screenshots/Images (5 files)
 - ai_vision_status.png
 - processing_status.png
 - final_results.png
 - results_final.png
 - generated-icon.png
 
-## 📊 Logs (1 file)
+### 📊 Logs (1 file)
 - worker.log
 
 ---
 
-## Total: 47 files moved to cleanup folder
+## Total: 4 folders and 47 files moved to cleanup folder
 
-These files can be safely deleted if no longer needed, or kept for reference.
+These items can be safely deleted if no longer needed, or kept for reference. The application will continue to work perfectly without them.
