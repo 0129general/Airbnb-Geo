@@ -480,15 +480,15 @@ def process_quick_verify_background(session_id, location_data):
             job_completions.labels(job_type='quick_verify_background', status='partial').inc()
             active_jobs.labels(job_type='quick_verify_background').dec()
 
-def quick_verify_extraction(url, timeout=5):
+def quick_verify_extraction(url, timeout=10):
     """
-    Perform a quick verification extraction with minimal processing.
-    Returns in 5-10 seconds maximum with confidence level.
+    Perform a quick verification extraction with enhanced validation and accuracy.
+    Returns in 10 seconds maximum with calibrated confidence level.
     """
     try:
         start_time = time.time()
         
-        # Try to get basic location data with strict timeout
+        # Try to get basic location data with timeout
         location_data = get_airbnb_location_data(url)
         
         # Check if the listing is no longer available (404)
@@ -511,78 +511,178 @@ def quick_verify_extraction(url, timeout=5):
                 'location_data': {}
             }
         
-        # Calculate initial confidence based on available data
+        # Enhanced validation and normalization
+        # Validate coordinates are within valid ranges
+        lat = location_data.get('latitude')
+        lng = location_data.get('longitude')
+        if lat and lng:
+            try:
+                lat = float(lat)
+                lng = float(lng)
+                if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+                    logger.warning(f"Invalid coordinates: {lat}, {lng}")
+                    location_data['latitude'] = None
+                    location_data['longitude'] = None
+            except (ValueError, TypeError):
+                location_data['latitude'] = None
+                location_data['longitude'] = None
+        
+        # Calculate enhanced confidence with dynamic weights
         confidence = 0
         confidence_factors = []
+        evidence_quality = {}
         
-        # Check for address (40 points)
+        # Address quality assessment (max 35 points)
         if location_data.get('address'):
-            address = location_data['address']
-            if len(address.split(',')) >= 3:  # More detailed address
-                confidence += 40
-                confidence_factors.append('detailed_address')
-            elif len(address.split(',')) >= 2:
+            address = str(location_data['address']).strip()
+            # Normalize address for better consistency
+            address_parts = [p.strip() for p in address.split(',') if p.strip()]
+            
+            # Check for street number and name
+            has_street_number = any(char.isdigit() for char in address_parts[0]) if address_parts else False
+            
+            if len(address_parts) >= 4:  # Full address with country
+                confidence += 35
+                confidence_factors.append('complete_address')
+                evidence_quality['address'] = 'high'
+            elif len(address_parts) >= 3:  # City, state/region
                 confidence += 25
-                confidence_factors.append('partial_address')
-            else:
+                confidence_factors.append('detailed_address')
+                evidence_quality['address'] = 'medium'
+            elif len(address_parts) >= 2:
                 confidence += 15
-                confidence_factors.append('basic_address')
+                confidence_factors.append('partial_address')
+                evidence_quality['address'] = 'low'
+            else:
+                confidence += 5
+                confidence_factors.append('minimal_address')
+                evidence_quality['address'] = 'minimal'
+            
+            # Bonus for street number
+            if has_street_number:
+                confidence += 5
+                confidence_factors.append('has_street_number')
         
-        # Check for coordinates (30 points)
+        # Coordinate validation (max 25 points)
         if location_data.get('latitude') and location_data.get('longitude'):
-            confidence += 30
-            confidence_factors.append('coordinates')
+            confidence += 25
+            confidence_factors.append('valid_coordinates')
+            evidence_quality['coordinates'] = 'verified'
         
-        # Quick photo check - only analyze 1-2 photos for speed
+        # Quick visual analysis (max 20 points) - enhanced
+        visual_confidence_added = False
         if vision_analyzer and location_data.get('photos'):
-            remaining_time = max(1, timeout - (time.time() - start_time))
-            if remaining_time > 1:
+            remaining_time = max(2, timeout - (time.time() - start_time))
+            if remaining_time > 2:
                 try:
-                    # Only analyze first 2 photos for speed
-                    photos_to_check = location_data['photos'][:2]
-                    logger.info(f"Quick verify: Analyzing {len(photos_to_check)} photos with {remaining_time:.1f}s remaining")
+                    # Analyze first 3 photos for better accuracy
+                    photos_to_check = location_data['photos'][:3]
+                    logger.info(f"Quick verify: Enhanced analysis of {len(photos_to_check)} photos")
                     
-                    # Use vision analyzer with timeout
                     coords = None
                     if location_data.get('latitude') and location_data.get('longitude'):
                         coords = (location_data['latitude'], location_data['longitude'])
                     
-                    # Quick vision check (simplified, no full analysis)
-                    # Just check if we can extract any address info
-                    if coords:
-                        confidence += 20
-                        confidence_factors.append('visual_check_possible')
+                    # Quick vision analysis with timeout
+                    vision_result = vision_analyzer(photos_to_check, coords)
+                    
+                    if vision_result and vision_result.get('suggested_address'):
+                        # Compare with existing address
+                        vision_confidence = vision_result.get('final_address_confidence', 0)
+                        if vision_confidence > 60:
+                            confidence += 20
+                            confidence_factors.append('vision_verified')
+                            evidence_quality['vision'] = 'strong'
+                            visual_confidence_added = True
+                            
+                            # Update address if vision found better one
+                            if vision_confidence > 75:
+                                vision_address = vision_result['suggested_address']
+                                current_address = location_data.get('address', '')
+                                if len(vision_address.split(',')) > len(str(current_address).split(',')):
+                                    location_data['address'] = vision_address
+                                    location_data['address_source'] = 'quick_vision'
+                                    confidence_factors.append('vision_enhanced_address')
+                        elif vision_confidence > 40:
+                            confidence += 10
+                            confidence_factors.append('vision_partial')
+                            evidence_quality['vision'] = 'weak'
+                            visual_confidence_added = True
+                    
+                    # Store vision metadata
+                    if vision_result:
+                        location_data['quick_vision_analysis'] = {
+                            'confidence': vision_result.get('final_address_confidence', 0),
+                            'signals_found': len(vision_result.get('visual_analysis', {}).get('text_found', []))
+                        }
+                        
                 except Exception as e:
                     logger.warning(f"Quick vision check failed: {e}")
+            
+            # Fallback if vision didn't work
+            if not visual_confidence_added and coords:
+                confidence += 5
+                confidence_factors.append('photos_available')
         
-        # Check proximity verification if available (10 points)
+        # NLP/description analysis (max 10 points)
+        if location_data.get('nlp_extraction'):
+            nlp_data = location_data['nlp_extraction']
+            if nlp_data.get('overall_confidence', 0) > 50:
+                confidence += 10
+                confidence_factors.append('nlp_verified')
+                evidence_quality['nlp'] = 'present'
+        
+        # Proximity and neighborhood data (max 10 points)
+        if location_data.get('neighborhood'):
+            confidence += 5
+            confidence_factors.append('has_neighborhood')
+        
         if location_data.get('verification', {}).get('proximity_ok'):
-            confidence += 10
+            confidence += 5
             confidence_factors.append('proximity_verified')
         
-        # Determine status based on confidence
-        if confidence >= 70:
+        # Apply calibration and minimum requirements
+        # Require at least 2 evidence sources for high confidence
+        evidence_count = len([v for v in evidence_quality.values() if v])
+        
+        if evidence_count < 2 and confidence > 60:
+            # Downgrade confidence if only one signal
+            confidence = min(confidence, 55)
+            confidence_factors.append('single_source_limitation')
+        
+        # Maximum confidence without street view or vision is 85
+        if 'vision_verified' not in confidence_factors and confidence > 85:
+            confidence = 85
+        
+        # Determine calibrated status
+        if confidence >= 75 and evidence_count >= 2:
             status = 'verified'
         elif confidence >= 50:
             status = 'approximate'
+        elif confidence >= 30:
+            status = 'low_confidence'
         else:
             status = 'inconclusive'
         
         elapsed = time.time() - start_time
-        logger.info(f"Quick verify completed in {elapsed:.2f}s with confidence {confidence}%")
+        logger.info(f"Enhanced quick verify completed in {elapsed:.2f}s with confidence {confidence}% ({evidence_count} sources)")
         
         return {
             'success': True,
             'confidence': confidence,
             'confidence_factors': confidence_factors,
+            'evidence_quality': evidence_quality,
+            'evidence_count': evidence_count,
             'status': status,
             'location_data': location_data,
             'processing_time': elapsed,
-            'mode': 'quick_verify'
+            'mode': 'quick_verify_enhanced'
         }
         
     except Exception as e:
         logger.error(f"Quick verify error: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
         return {
             'success': False,
             'confidence': 0,
