@@ -66,7 +66,7 @@ class GoogleVisionOCR:
     @resilient_google_vision_call
     def detect_text(self, image_bytes: bytes) -> Dict[str, Any]:
         """
-        Detect text in image using Google Cloud Vision
+        Enhanced text detection with improved confidence scoring and position analysis
         
         Returns:
             Dictionary containing detected text, house numbers, and confidence scores
@@ -80,38 +80,81 @@ class GoogleVisionOCR:
             # Create Vision image object
             image = vision.Image(content=image_bytes)
             
+            # Perform text detection with language hints for better accuracy
+            image_context = vision.ImageContext(
+                language_hints=['en'],  # English text
+                text_detection_params=vision.TextDetectionParams(
+                    enable_text_detection_confidence_score=True
+                )
+            )
+            
             # Perform text detection
-            response = self.client.text_detection(image=image)
+            response = self.client.text_detection(image=image, image_context=image_context)
             texts = response.text_annotations
             
             # Process detected text
             all_text_items = []
             house_numbers = set()
             house_number_candidates = []
+            street_names = []
             
             # First annotation contains the full text
             if texts:
                 full_text = texts[0].description
                 logger.info(f"Full text detected: {full_text[:100]}...")
                 
+                # Extract potential street names from full text
+                street_patterns = [
+                    r'\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\s+(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Court|Ct)\b',
+                    r'\b\d+\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\s+(?:Street|St|Avenue|Ave|Road|Rd)\b'
+                ]
+                for pattern in street_patterns:
+                    matches = re.finditer(pattern, full_text, re.IGNORECASE)
+                    for match in matches:
+                        street_names.append(match.group(0))
+                
                 # Process individual text annotations
                 for i, text in enumerate(texts[1:], 1):  # Skip first (full text)
                     text_str = text.description.strip()
                     
-                    # Calculate confidence (Google Vision provides bounding box confidence)
-                    # Use vertex coordinates to estimate confidence
+                    # Enhanced confidence calculation
                     vertices = text.bounding_poly.vertices
                     area = self._calculate_polygon_area(vertices)
                     
-                    # Larger text areas typically have higher confidence
-                    confidence = min(100, max(30, int(area / 100)))
+                    # Calculate position-based confidence boost
+                    position_boost = 0
+                    if vertices:
+                        # Text in upper portion of image gets boost (house numbers often at top)
+                        avg_y = sum(v.y for v in vertices) / len(vertices)
+                        if avg_y < 500:  # Upper portion
+                            position_boost = 10
+                        
+                        # Text in central horizontal region gets boost
+                        avg_x = sum(v.x for v in vertices) / len(vertices)
+                        if 200 < avg_x < 800:  # Central region
+                            position_boost += 5
+                    
+                    # Calculate sharpness confidence (larger, clearer text = higher confidence)
+                    base_confidence = min(100, max(30, int(area / 100)))
+                    
+                    # Apply position boost
+                    confidence = min(100, base_confidence + position_boost)
+                    
+                    # Additional confidence boost for text that looks like addresses
+                    if self.is_house_number(text_str):
+                        confidence = min(100, confidence + 10)
+                    elif self._is_street_component(text_str):
+                        confidence = min(100, confidence + 5)
                     
                     text_item = {
                         'text': text_str,
                         'confidence': confidence,
+                        'base_confidence': base_confidence,
+                        'position_boost': position_boost,
                         'bounds': {
                             'vertices': [(v.x, v.y) for v in vertices]
-                        }
+                        },
+                        'area': area
                     }
                     all_text_items.append(text_item)
                     
@@ -122,9 +165,10 @@ class GoogleVisionOCR:
                             'text': text_str,
                             'confidence': confidence,
                             'source': 'google_vision',
-                            'bounds': text_item['bounds']
+                            'bounds': text_item['bounds'],
+                            'area': area
                         })
-                        logger.info(f"Found house number: {text_str} (confidence: {confidence})")
+                        logger.info(f"Found house number: {text_str} (confidence: {confidence}, position_boost: {position_boost})")
             
             # Sort candidates by confidence
             house_number_candidates.sort(key=lambda x: x['confidence'], reverse=True)
@@ -143,6 +187,7 @@ class GoogleVisionOCR:
                 'best_candidate': house_number_candidates[0] if house_number_candidates else None,
                 'all_candidates': house_number_candidates[:5],
                 'all_text': all_text_items[:30],  # Return top 30 text items
+                'street_names': street_names,  # Added detected street names
                 'full_text': texts[0].description if texts else "",
                 'text_count': len(texts)
             }
@@ -201,6 +246,42 @@ class GoogleVisionOCR:
                             return True
                 except:
                     pass
+        
+        return False
+    
+    def _is_street_component(self, text: str) -> bool:
+        """
+        Check if text looks like a street name component
+        """
+        if not text:
+            return False
+        
+        text = text.strip().lower()
+        
+        # Common street suffixes
+        street_suffixes = [
+            'street', 'st', 'avenue', 'ave', 'road', 'rd',
+            'boulevard', 'blvd', 'drive', 'dr', 'lane', 'ln',
+            'way', 'court', 'ct', 'place', 'pl', 'circle', 'cir',
+            'trail', 'trl', 'parkway', 'pkwy', 'highway', 'hwy',
+            'terrace', 'ter', 'plaza', 'plz', 'square', 'sq'
+        ]
+        
+        # Check if text is or contains a street suffix
+        for suffix in street_suffixes:
+            if text == suffix or text.endswith(' ' + suffix):
+                return True
+        
+        # Check if text looks like a street name pattern
+        street_patterns = [
+            r'^[A-Z][a-z]+\s+(?:Street|St|Avenue|Ave|Road|Rd)',
+            r'^\d+(?:st|nd|rd|th)\s+(?:Street|St|Avenue|Ave)',
+            r'^(?:North|South|East|West|N|S|E|W)\s+[A-Z]'
+        ]
+        
+        for pattern in street_patterns:
+            if re.match(pattern, text, re.IGNORECASE):
+                return True
         
         return False
     

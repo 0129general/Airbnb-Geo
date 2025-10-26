@@ -122,13 +122,13 @@ def calculate_confidence(match_type: str, pattern_type: str, context_words: List
 
 def extract_street_names(text: str) -> List[Dict[str, Any]]:
     """
-    Extract street names from property description text.
+    Enhanced street name extraction with international support and context awareness.
     
     Args:
         text: Property description text
         
     Returns:
-        List of dictionaries with 'street_name', 'confidence', and 'context'
+        List of dictionaries with 'street_name', 'confidence', 'context', and 'address_parts'
     """
     if not text:
         return []
@@ -142,68 +142,183 @@ def extract_street_names(text: str) -> List[Dict[str, Any]]:
         suffix_patterns.extend(variations)
     suffix_regex = r'\b(' + '|'.join(re.escape(s) for s in suffix_patterns) + r')\b'
     
-    # Pattern 1: "on/at/near [Street Name] [Suffix]"
-    pattern1 = rf'(?:on|at|near|off|along)\s+([A-Z][A-Za-z\s]*?)\s+{suffix_regex}'
+    # Pattern 1: Full address with house number, street, and optional unit
+    pattern_full_address = rf'(\d{{1,5}}[A-Za-z]?)\s+([A-Z][A-Za-z\s]*?)\s+{suffix_regex}(?:\s*,?\s*(?:Apt|Unit|Suite|#)\s*[A-Za-z0-9\-]+)?'
     
-    # Pattern 2: "[Street Name] [Suffix]" with capitalization
-    pattern2 = rf'\b([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)*?)\s+{suffix_regex}'
+    # Pattern 2: "on/at/near [Street Name] [Suffix]" with context
+    pattern_context = rf'(?:located\s+)?(?:on|at|near|off|along|corner\s+of)\s+([A-Z][A-Za-z\s]*?)\s+{suffix_regex}'
     
-    # Pattern 3: Numbered streets (e.g., "5th Avenue", "42nd Street")
-    pattern3 = rf'\b(\d+(?:st|nd|rd|th))\s+{suffix_regex}'
+    # Pattern 3: "[Street Name] [Suffix]" with proper capitalization
+    pattern_standard = rf'\b([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)*?)\s+{suffix_regex}'
     
-    # Pattern 4: "[Direction] [Street Name] [Suffix]" (e.g., "North Main Street")
-    pattern4 = rf'\b((?:North|South|East|West|N|S|E|W)\s+[A-Z][A-Za-z\s]*?)\s+{suffix_regex}'
+    # Pattern 4: Numbered streets (e.g., "5th Avenue", "42nd Street", "1st Street")
+    pattern_numbered = rf'\b(\d{{1,3}}(?:st|nd|rd|th))\s+{suffix_regex}'
     
-    # Pattern 5: Streets with "and" or "&" (intersections)
-    pattern5 = rf'([A-Z][A-Za-z\s]*?)\s+{suffix_regex}\s+(?:and|&)\s+([A-Z][A-Za-z\s]*?)\s+{suffix_regex}'
+    # Pattern 5: "[Direction] [Street Name] [Suffix]" (e.g., "North Main Street")
+    pattern_directional = rf'\b((?:North|South|East|West|N\.?|S\.?|E\.?|W\.?|NE|NW|SE|SW)\s+[A-Z][A-Za-z\s]*?)\s+{suffix_regex}'
+    
+    # Pattern 6: Streets with "and" or "&" (intersections)
+    pattern_intersection = rf'([A-Z][A-Za-z\s]*?)\s+{suffix_regex}\s+(?:and|&|\@)\s+([A-Z][A-Za-z\s]*?)\s+{suffix_regex}'
+    
+    # Pattern 7: International formats (e.g., "Rue de [Name]", "Via [Name]")
+    pattern_international = r'(?:Rue|Via|Calle|Avenida|Strasse|Straße)\s+(?:de\s+|del\s+|des\s+)?([A-Z][A-Za-z\s]+?)(?:\.|,|;|\s+(?:and|with|near))'
+    
+    # Pattern 8: Highway/Route patterns (e.g., "Highway 101", "Route 66", "I-95")
+    pattern_highway = r'(?:Highway|Route|Interstate|I-|US-|State Route|SR-|FM-)\s*(\d+[A-Za-z]?)'
+    
+    # Pattern 9: Between two streets pattern
+    pattern_between = rf'between\s+([A-Z][A-Za-z\s]*?)\s+{suffix_regex}\s+and\s+([A-Z][A-Za-z\s]*?)\s+{suffix_regex}'
+    
+    # Pattern 10: Address with apartment/unit inline
+    pattern_with_unit = rf'(\d{{1,5}}[A-Za-z]?)\s+([A-Z][A-Za-z\s]*?)\s+{suffix_regex}(?:\s*(?:Apt|Unit|Suite|#)\s*([A-Za-z0-9\-]+))?'
     
     patterns = [
-        (pattern1, 'exact', 1),
-        (pattern2, 'partial', 1),
-        (pattern3, 'exact', 1),
-        (pattern4, 'exact', 1),
-        (pattern5, 'exact', 2)  # This pattern captures two streets
+        (pattern_full_address, 'exact', 1, 'full_address'),
+        (pattern_context, 'exact', 1, 'context'),
+        (pattern_standard, 'partial', 1, 'standard'),
+        (pattern_numbered, 'exact', 1, 'numbered'),
+        (pattern_directional, 'exact', 1, 'directional'),
+        (pattern_intersection, 'exact', 2, 'intersection'),
+        (pattern_international, 'partial', 1, 'international'),
+        (pattern_highway, 'exact', 1, 'highway'),
+        (pattern_between, 'exact', 2, 'between'),
+        (pattern_with_unit, 'exact', 1, 'with_unit')
     ]
     
-    for pattern, match_type, capture_count in patterns:
+    for pattern, match_type, capture_count, pattern_name in patterns:
         matches = re.finditer(pattern, text, re.IGNORECASE | re.MULTILINE)
         for match in matches:
-            if capture_count == 2:  # Intersection pattern
+            address_parts = {}
+            
+            if pattern_name == 'full_address':
+                # Handle full address pattern
+                house_number = match.group(1)
+                street_name = f"{match.group(2)} {match.group(3)}".strip()
+                address_parts = {'house_number': house_number, 'street_name': street_name}
+                if street_name.lower() not in seen and len(street_name) > 3:
+                    seen.add(street_name.lower())
+                    start = max(0, match.start() - 60)
+                    end = min(len(text), match.end() + 60)
+                    context = text[start:end]
+                    confidence = calculate_confidence(match_type, 'street', context.split())
+                    confidence = min(confidence + 10, 100)  # Boost for full address
+                    normalized_street = standardize_abbreviations(street_name.title())
+                    results.append({
+                        'street_name': normalized_street,
+                        'house_number': house_number,
+                        'confidence': confidence,
+                        'context': context.strip(),
+                        'pattern': pattern_name,
+                        'address_parts': address_parts
+                    })
+                    
+            elif pattern_name == 'with_unit':
+                # Handle address with unit pattern
+                house_number = match.group(1)
+                street_name = f"{match.group(2)} {match.group(3)}".strip()
+                unit = match.group(4) if len(match.groups()) >= 4 else None
+                address_parts = {'house_number': house_number, 'street_name': street_name, 'unit': unit}
+                if street_name.lower() not in seen and len(street_name) > 3:
+                    seen.add(street_name.lower())
+                    start = max(0, match.start() - 60)
+                    end = min(len(text), match.end() + 60)
+                    context = text[start:end]
+                    confidence = calculate_confidence(match_type, 'street', context.split())
+                    confidence = min(confidence + 10, 100)  # Boost for complete address
+                    normalized_street = standardize_abbreviations(street_name.title())
+                    results.append({
+                        'street_name': normalized_street,
+                        'house_number': house_number,
+                        'unit': unit,
+                        'confidence': confidence,
+                        'context': context.strip(),
+                        'pattern': pattern_name,
+                        'address_parts': address_parts
+                    })
+                    
+            elif pattern_name in ['intersection', 'between']:
+                # Handle two-street patterns
                 street1 = f"{match.group(1)} {match.group(2)}"
                 street2 = f"{match.group(3)} {match.group(4)}"
                 for street in [street1, street2]:
                     street = street.strip()
                     if street.lower() not in seen and len(street) > 3:
                         seen.add(street.lower())
-                        # Get context (50 chars before and after)
-                        start = max(0, match.start() - 50)
-                        end = min(len(text), match.end() + 50)
+                        start = max(0, match.start() - 60)
+                        end = min(len(text), match.end() + 60)
                         context = text[start:end]
                         confidence = calculate_confidence(match_type, 'street', context.split())
-                        # Normalize the street name using address_normalizer
                         normalized_street = standardize_abbreviations(street.title())
                         results.append({
                             'street_name': normalized_street,
                             'confidence': confidence,
                             'context': context.strip(),
-                            'pattern': 'intersection'
+                            'pattern': pattern_name,
+                            'address_parts': {'intersection': True}
                         })
-            else:
-                street = f"{match.group(1)} {match.group(2)}".strip()
-                if street.lower() not in seen and len(street) > 3:
-                    seen.add(street.lower())
-                    # Get context
+                        
+            elif pattern_name == 'highway':
+                # Handle highway pattern
+                highway_name = f"Highway {match.group(1)}" if "Highway" in pattern else f"Route {match.group(1)}"
+                if highway_name.lower() not in seen:
+                    seen.add(highway_name.lower())
                     start = max(0, match.start() - 50)
                     end = min(len(text), match.end() + 50)
                     context = text[start:end]
                     confidence = calculate_confidence(match_type, 'street', context.split())
-                    # Normalize the street name using address_normalizer
+                    results.append({
+                        'street_name': highway_name,
+                        'confidence': confidence,
+                        'context': context.strip(),
+                        'pattern': pattern_name,
+                        'address_parts': {'highway': True}
+                    })
+                    
+            elif pattern_name == 'international':
+                # Handle international format
+                street_type = match.group(0).split()[0]  # Rue, Via, etc.
+                street_name = f"{street_type} {match.group(1)}".strip()
+                if street_name.lower() not in seen and len(street_name) > 3:
+                    seen.add(street_name.lower())
+                    start = max(0, match.start() - 60)
+                    end = min(len(text), match.end() + 60)
+                    context = text[start:end]
+                    confidence = calculate_confidence(match_type, 'street', context.split())
+                    results.append({
+                        'street_name': street_name.title(),
+                        'confidence': confidence,
+                        'context': context.strip(),
+                        'pattern': pattern_name,
+                        'address_parts': {'international': True}
+                    })
+                    
+            else:
+                # Handle standard patterns
+                if len(match.groups()) >= 2:
+                    street = f"{match.group(1)} {match.group(2)}".strip()
+                else:
+                    street = match.group(1).strip() if match.group(1) else ""
+                    
+                if street and street.lower() not in seen and len(street) > 3:
+                    seen.add(street.lower())
+                    start = max(0, match.start() - 60)
+                    end = min(len(text), match.end() + 60)
+                    context = text[start:end]
+                    confidence = calculate_confidence(match_type, 'street', context.split())
+                    
+                    # Boost confidence for context patterns
+                    if pattern_name == 'context':
+                        confidence = min(confidence + 5, 100)
+                    elif pattern_name == 'directional':
+                        confidence = min(confidence + 3, 100)
+                        
                     normalized_street = standardize_abbreviations(street.title())
                     results.append({
                         'street_name': normalized_street,
                         'confidence': confidence,
                         'context': context.strip(),
-                        'pattern': pattern[:30]  # First 30 chars of pattern for debugging
+                        'pattern': pattern_name,
+                        'address_parts': {}
                     })
     
     # Sort by confidence

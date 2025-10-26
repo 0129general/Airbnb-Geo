@@ -40,26 +40,96 @@ class TesseractHouseNumberDetector:
             return None
             
     def preprocess_for_house_numbers(self, image: np.ndarray) -> List[np.ndarray]:
-        """Apply ONLY the most effective preprocessing techniques for speed"""
+        """Apply comprehensive preprocessing techniques for optimal text detection"""
         processed_images = []
         
         # Convert to grayscale - essential first step
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         processed_images.append(gray)
         
-        # Enhance contrast using CLAHE - very effective for house numbers
-        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8,8))
-        clahe_img = clahe.apply(gray)
-        processed_images.append(clahe_img)
+        # 1. Enhanced CLAHE with multiple settings for better contrast
+        # Standard CLAHE
+        clahe1 = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8,8))
+        clahe_img1 = clahe1.apply(gray)
+        processed_images.append(clahe_img1)
         
-        # Apply adaptive thresholding - good for varying lighting
-        adaptive_thresh = cv2.adaptiveThreshold(
+        # Aggressive CLAHE for very low contrast
+        clahe2 = cv2.createCLAHE(clipLimit=4.0, tileGridSize=(4,4))
+        clahe_img2 = clahe2.apply(gray)
+        processed_images.append(clahe_img2)
+        
+        # 2. Multiple adaptive thresholding variations for different lighting conditions
+        # Standard adaptive threshold
+        adaptive_thresh1 = cv2.adaptiveThreshold(
             gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, 
             cv2.THRESH_BINARY, 11, 2
         )
-        processed_images.append(adaptive_thresh)
+        processed_images.append(adaptive_thresh1)
         
-        return processed_images  # Only 3 preprocessing methods instead of 8
+        # Mean adaptive threshold (better for uniform lighting)
+        adaptive_thresh2 = cv2.adaptiveThreshold(
+            gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, 
+            cv2.THRESH_BINARY, 15, 3
+        )
+        processed_images.append(adaptive_thresh2)
+        
+        # Inverted adaptive threshold (for dark text on light background)
+        adaptive_thresh_inv = cv2.adaptiveThreshold(
+            gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, 
+            cv2.THRESH_BINARY_INV, 11, 2
+        )
+        processed_images.append(adaptive_thresh_inv)
+        
+        # 3. Image sharpening using unsharp masking
+        # Create a Gaussian blurred version
+        blurred = cv2.GaussianBlur(gray, (0, 0), 2)
+        # Calculate the unsharp mask
+        sharpened = cv2.addWeighted(gray, 1.5, blurred, -0.5, 0)
+        processed_images.append(sharpened)
+        
+        # Apply sharpening kernel for edge enhancement
+        sharpening_kernel = np.array([[-1,-1,-1],
+                                      [-1, 9,-1],
+                                      [-1,-1,-1]])
+        sharpened2 = cv2.filter2D(gray, -1, sharpening_kernel)
+        processed_images.append(sharpened2)
+        
+        # 4. Advanced noise reduction while preserving edges
+        # Bilateral filter - preserves edges while reducing noise
+        denoised = cv2.bilateralFilter(gray, 9, 75, 75)
+        processed_images.append(denoised)
+        
+        # Non-local means denoising (best edge preservation)
+        denoised_nlm = cv2.fastNlMeansDenoising(gray, None, 10, 7, 21)
+        processed_images.append(denoised_nlm)
+        
+        # 5. Morphological operations to improve text clarity
+        # Opening operation to remove noise
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2,2))
+        morph_open = cv2.morphologyEx(gray, cv2.MORPH_OPEN, kernel)
+        processed_images.append(morph_open)
+        
+        # 6. Contrast stretching
+        # Normalize the image to full 0-255 range
+        normalized = cv2.normalize(gray, None, 0, 255, cv2.NORM_MINMAX)
+        processed_images.append(normalized)
+        
+        # 7. Gamma correction for different exposure levels
+        # Gamma = 0.5 (brighten dark images)
+        gamma = 0.5
+        invGamma = 1.0 / gamma
+        table = np.array([((i / 255.0) ** invGamma) * 255 for i in np.arange(0, 256)]).astype("uint8")
+        gamma_corrected1 = cv2.LUT(gray, table)
+        processed_images.append(gamma_corrected1)
+        
+        # Gamma = 2.0 (darken bright images)
+        gamma = 2.0
+        invGamma = 1.0 / gamma
+        table = np.array([((i / 255.0) ** invGamma) * 255 for i in np.arange(0, 256)]).astype("uint8")
+        gamma_corrected2 = cv2.LUT(gray, table)
+        processed_images.append(gamma_corrected2)
+        
+        return processed_images  # Comprehensive preprocessing methods
     
     def extract_regions_of_interest(self, image: np.ndarray) -> List[np.ndarray]:
         """Extract ONLY the most likely regions for house numbers (optimized for speed)"""

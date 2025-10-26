@@ -1,7 +1,7 @@
 """
 Address Normalization and Parsing Module
 Pure Python implementation without external C dependencies
-Replaces libpostal functionality for Replit compatibility
+Enhanced with fuzzy matching, phonetic algorithms, and Levenshtein distance
 """
 
 import re
@@ -9,6 +9,7 @@ import logging
 from typing import Dict, List, Tuple, Optional, Any, Union
 from difflib import SequenceMatcher
 from collections import OrderedDict
+import unicodedata
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -127,6 +128,296 @@ STATE_ABBREVIATIONS = {
     'wisconsin': 'WI', 'wyoming': 'WY', 'district of columbia': 'DC',
     'puerto rico': 'PR', 'virgin islands': 'VI', 'guam': 'GU'
 }
+
+# Extended abbreviation mapping for better fuzzy matching
+ABBREVIATION_EXPANSIONS = {
+    # Street types
+    'st': ['street', 'saint'],
+    'ave': ['avenue'],
+    'rd': ['road'],
+    'blvd': ['boulevard'],
+    'dr': ['drive'],
+    'ln': ['lane'],
+    'ct': ['court'],
+    'pl': ['place'],
+    'cir': ['circle'],
+    'trl': ['trail'],
+    'pkwy': ['parkway'],
+    'hwy': ['highway'],
+    'ter': ['terrace'],
+    'plz': ['plaza'],
+    'sq': ['square'],
+    # Directionals
+    'n': ['north'],
+    's': ['south'],
+    'e': ['east'],
+    'w': ['west'],
+    'ne': ['northeast', 'north east'],
+    'nw': ['northwest', 'north west'],
+    'se': ['southeast', 'south east'],
+    'sw': ['southwest', 'south west'],
+    # Units
+    'apt': ['apartment'],
+    'ste': ['suite'],
+    'bldg': ['building'],
+    'fl': ['floor'],
+    'rm': ['room'],
+    'dept': ['department'],
+    'ofc': ['office']
+}
+
+
+def levenshtein_distance(s1: str, s2: str) -> int:
+    """
+    Calculate the Levenshtein distance between two strings
+    
+    Args:
+        s1: First string
+        s2: Second string
+    
+    Returns:
+        The minimum number of edits needed to transform s1 into s2
+    """
+    if len(s1) < len(s2):
+        return levenshtein_distance(s2, s1)
+    
+    if len(s2) == 0:
+        return len(s1)
+    
+    previous_row = range(len(s2) + 1)
+    for i, c1 in enumerate(s1):
+        current_row = [i + 1]
+        for j, c2 in enumerate(s2):
+            # Cost of insertions, deletions, or substitutions
+            insertions = previous_row[j + 1] + 1
+            deletions = current_row[j] + 1
+            substitutions = previous_row[j] + (c1 != c2)
+            current_row.append(min(insertions, deletions, substitutions))
+        previous_row = current_row
+    
+    return previous_row[-1]
+
+
+def metaphone(word: str, max_length: int = 4) -> str:
+    """
+    Simplified metaphone algorithm for phonetic matching
+    
+    Args:
+        word: Word to encode
+        max_length: Maximum length of the encoded string
+    
+    Returns:
+        Phonetic encoding of the word
+    """
+    if not word:
+        return ""
+    
+    # Convert to uppercase and remove non-alphabetic characters
+    word = ''.join(c for c in word.upper() if c.isalpha())
+    
+    if not word:
+        return ""
+    
+    # Basic transformations for common phonetic patterns
+    transformations = [
+        # Silent letters
+        (r'^KN', 'N'),
+        (r'^GN', 'N'),
+        (r'^PN', 'N'),
+        (r'^AE', 'E'),
+        (r'^WR', 'R'),
+        # Common substitutions
+        (r'MB$', 'M'),
+        (r'CK', 'K'),
+        (r'PH', 'F'),
+        (r'Q', 'K'),
+        (r'V', 'F'),
+        (r'Z', 'S'),
+        (r'X', 'KS'),
+        (r'WH', 'W'),
+        # Vowel simplification
+        (r'[AEIOU]', 'A'),
+        # Double consonants
+        (r'(.)\1+', r'\1'),
+        # TH sounds
+        (r'TH', 'T'),
+        # CH sounds
+        (r'CH', 'K'),
+        # SH sounds
+        (r'SH', 'S'),
+        # SCH sounds
+        (r'SCH', 'SK'),
+        # C sounds
+        (r'C([EIY])', r'S\1'),
+        (r'C', 'K'),
+        # G sounds
+        (r'G([EIY])', r'J\1'),
+        (r'G', 'K'),
+        # DG sounds
+        (r'DG', 'J'),
+        # GH sounds
+        (r'GH', ''),
+        # H after consonants
+        (r'([^AEIOU])H', r'\1'),
+        # W after consonants
+        (r'([^AEIOU])W', r'\1'),
+        # Y sounds
+        (r'^Y', 'A'),
+        (r'Y', 'A'),
+    ]
+    
+    result = word
+    for pattern, replacement in transformations:
+        result = re.sub(pattern, replacement, result)
+    
+    # Remove vowels except at the beginning
+    if len(result) > 1:
+        result = result[0] + re.sub(r'A', '', result[1:])
+    
+    # Limit length
+    return result[:max_length]
+
+
+def soundex(word: str) -> str:
+    """
+    Soundex algorithm for phonetic matching
+    
+    Args:
+        word: Word to encode
+    
+    Returns:
+        Soundex code for the word
+    """
+    if not word:
+        return ""
+    
+    # Convert to uppercase and keep only letters
+    word = ''.join(c for c in word.upper() if c.isalpha())
+    
+    if not word:
+        return ""
+    
+    # Soundex mappings
+    mappings = {
+        'BFPV': '1',
+        'CGJKQSXZ': '2',
+        'DT': '3',
+        'L': '4',
+        'MN': '5',
+        'R': '6',
+        'AEIOUHWY': '0'  # Vowels and similar sounds
+    }
+    
+    # Keep first letter
+    code = word[0]
+    
+    # Map remaining letters
+    for char in word[1:]:
+        for key, value in mappings.items():
+            if char in key:
+                # Don't add duplicates
+                if value != '0' and (not code or code[-1] != value):
+                    code += value
+                break
+    
+    # Remove zeros (vowels)
+    code = code.replace('0', '')
+    
+    # Pad with zeros if needed
+    code = (code + '000')[:4]
+    
+    return code
+
+
+def phonetic_similarity(word1: str, word2: str, algorithm: str = 'both') -> float:
+    """
+    Calculate phonetic similarity between two words
+    
+    Args:
+        word1: First word
+        word2: Second word
+        algorithm: 'metaphone', 'soundex', or 'both'
+    
+    Returns:
+        Similarity score between 0 and 1
+    """
+    if not word1 or not word2:
+        return 0.0
+    
+    scores = []
+    
+    if algorithm in ['metaphone', 'both']:
+        meta1 = metaphone(word1)
+        meta2 = metaphone(word2)
+        if meta1 == meta2:
+            scores.append(1.0)
+        else:
+            # Calculate similarity based on Levenshtein distance
+            distance = levenshtein_distance(meta1, meta2)
+            max_len = max(len(meta1), len(meta2))
+            if max_len > 0:
+                scores.append(1.0 - (distance / max_len))
+            else:
+                scores.append(0.0)
+    
+    if algorithm in ['soundex', 'both']:
+        sound1 = soundex(word1)
+        sound2 = soundex(word2)
+        if sound1 == sound2:
+            scores.append(1.0)
+        else:
+            # Calculate partial match
+            matching_chars = sum(1 for c1, c2 in zip(sound1, sound2) if c1 == c2)
+            scores.append(matching_chars / 4.0)  # Soundex codes are 4 characters
+    
+    return sum(scores) / len(scores) if scores else 0.0
+
+
+def expand_abbreviations(text: str) -> List[str]:
+    """
+    Generate possible expansions of abbreviated text
+    
+    Args:
+        text: Text possibly containing abbreviations
+    
+    Returns:
+        List of possible expanded versions
+    """
+    if not text:
+        return [text]
+    
+    words = text.lower().split()
+    expansions = [[]]
+    
+    for word in words:
+        word_clean = word.strip('.,;')
+        new_expansions = []
+        
+        # Check if word has known expansions
+        if word_clean in ABBREVIATION_EXPANSIONS:
+            for expansion_list in expansions:
+                # Add original
+                new_expansions.append(expansion_list + [word])
+                # Add expansions
+                for expanded in ABBREVIATION_EXPANSIONS[word_clean]:
+                    new_expansions.append(expansion_list + [expanded])
+        else:
+            # No expansion, just add the word
+            for expansion_list in expansions:
+                new_expansions.append(expansion_list + [word])
+        
+        expansions = new_expansions
+    
+    # Convert back to strings and remove duplicates
+    result = []
+    seen = set()
+    for expansion in expansions:
+        expanded_text = ' '.join(expansion)
+        if expanded_text not in seen:
+            result.append(expanded_text)
+            seen.add(expanded_text)
+    
+    return result[:5]  # Limit to 5 most likely expansions
 
 
 def standardize_abbreviations(text: str) -> str:
@@ -433,31 +724,40 @@ def parse_address_components(address: str) -> Dict[str, Optional[str]]:
 
 def fuzzy_match_addresses(addr1: str, addr2: str, 
                          threshold: float = 0.8,
-                         component_weights: Optional[Dict[str, float]] = None) -> float:
+                         component_weights: Optional[Dict[str, float]] = None,
+                         use_phonetic: bool = True,
+                         use_levenshtein: bool = True) -> Dict[str, Any]:
     """
-    Compare two addresses and return similarity score.
+    Enhanced address matching with fuzzy logic, phonetic algorithms, and Levenshtein distance.
     
     Args:
         addr1: First address
         addr2: Second address  
         threshold: Minimum similarity ratio for component matching (0-1)
         component_weights: Optional custom weights for components
+        use_phonetic: Whether to use phonetic matching for street names
+        use_levenshtein: Whether to use Levenshtein distance for fuzzy matching
         
     Returns:
-        Similarity score between 0-100
+        Dictionary with overall score and component-level matching details
     """
     if not addr1 or not addr2:
-        return 0.0
+        return {
+            'score': 0.0,
+            'confidence': 'none',
+            'match_details': {},
+            'errors': ['One or both addresses are empty']
+        }
     
-    # Default component weights
+    # Default component weights with enhanced distribution
     if component_weights is None:
         component_weights = {
-            'house_number': 0.25,
+            'house_number': 0.30,  # Increased importance
             'street_name': 0.25,
-            'street_type': 0.10,
+            'street_type': 0.08,
             'city': 0.15,
             'state': 0.10,
-            'postal_code': 0.15
+            'postal_code': 0.12
         }
     
     # Normalize both addresses
@@ -466,7 +766,35 @@ def fuzzy_match_addresses(addr1: str, addr2: str,
     
     # Quick check: if normalized addresses are identical
     if norm_addr1.lower() == norm_addr2.lower():
-        return 100.0
+        return {
+            'score': 100.0,
+            'confidence': 'exact',
+            'match_details': {
+                'exact_match': True,
+                'normalized_addr1': norm_addr1,
+                'normalized_addr2': norm_addr2
+            },
+            'errors': []
+        }
+    
+    # Try abbreviation expansion for better matching
+    expansions1 = expand_abbreviations(norm_addr1)
+    expansions2 = expand_abbreviations(norm_addr2)
+    
+    # Check if any expansion combination matches
+    for exp1 in expansions1:
+        for exp2 in expansions2:
+            if exp1.lower() == exp2.lower():
+                return {
+                    'score': 95.0,
+                    'confidence': 'high',
+                    'match_details': {
+                        'exact_match_after_expansion': True,
+                        'expanded_addr1': exp1,
+                        'expanded_addr2': exp2
+                    },
+                    'errors': []
+                }
     
     # Parse both addresses
     components1 = parse_address_components(addr1)
@@ -474,6 +802,7 @@ def fuzzy_match_addresses(addr1: str, addr2: str,
     
     total_score = 0.0
     total_weight = 0.0
+    match_details = {}
     
     for component, weight in component_weights.items():
         val1 = components1.get(component)
@@ -485,11 +814,64 @@ def fuzzy_match_addresses(addr1: str, addr2: str,
                 # Exact match gets full score
                 if str(val1).lower() == str(val2).lower():
                     component_score = 1.0
+                    match_details[component] = 'exact'
                 # Check if one contains the other (e.g., "123" vs "123A")
                 elif str(val1).lower() in str(val2).lower() or str(val2).lower() in str(val1).lower():
-                    component_score = 0.7
+                    component_score = 0.8
+                    match_details[component] = 'partial'
+                # Check Levenshtein distance for typos
+                elif use_levenshtein:
+                    distance = levenshtein_distance(str(val1), str(val2))
+                    if distance == 1:
+                        component_score = 0.6
+                        match_details[component] = 'fuzzy_close'
+                    elif distance == 2:
+                        component_score = 0.3
+                        match_details[component] = 'fuzzy_distant'
+                    else:
+                        component_score = 0.0
+                        match_details[component] = 'no_match'
                 else:
                     component_score = 0.0
+                    match_details[component] = 'no_match'
+                    
+            # Enhanced street name matching with phonetics
+            elif component == 'street_name' and use_phonetic:
+                # First try exact match
+                if str(val1).lower() == str(val2).lower():
+                    component_score = 1.0
+                    match_details[component] = 'exact'
+                else:
+                    # Try phonetic matching
+                    phonetic_score = phonetic_similarity(str(val1), str(val2))
+                    
+                    # Try fuzzy string matching
+                    string_ratio = SequenceMatcher(None, 
+                                                  str(val1).lower(), 
+                                                  str(val2).lower()).ratio()
+                    
+                    # Use Levenshtein for close matches
+                    if use_levenshtein:
+                        distance = levenshtein_distance(str(val1).lower(), str(val2).lower())
+                        max_len = max(len(str(val1)), len(str(val2)))
+                        levenshtein_ratio = 1.0 - (distance / max_len) if max_len > 0 else 0
+                    else:
+                        levenshtein_ratio = 0
+                    
+                    # Combine scores with weights
+                    component_score = (phonetic_score * 0.4 + 
+                                     string_ratio * 0.3 + 
+                                     levenshtein_ratio * 0.3)
+                    
+                    if component_score >= 0.8:
+                        match_details[component] = 'strong_fuzzy'
+                    elif component_score >= 0.6:
+                        match_details[component] = 'moderate_fuzzy'
+                    elif component_score >= 0.4:
+                        match_details[component] = 'weak_fuzzy'
+                    else:
+                        match_details[component] = 'no_match'
+                        
             # Special handling for postal codes
             elif component == 'postal_code':
                 # Compare first 5 digits for US ZIP codes
@@ -497,35 +879,90 @@ def fuzzy_match_addresses(addr1: str, addr2: str,
                 zip2 = re.sub(r'[^\d]', '', str(val2))[:5]
                 if zip1 == zip2:
                     component_score = 1.0
+                    match_details[component] = 'exact'
+                elif zip1[:3] == zip2[:3]:  # Same area code
+                    component_score = 0.5
+                    match_details[component] = 'area_match'
                 else:
                     component_score = 0.0
+                    match_details[component] = 'no_match'
+                    
             # Fuzzy matching for other components
             else:
-                ratio = SequenceMatcher(None, 
-                                      str(val1).lower(), 
-                                      str(val2).lower()).ratio()
-                component_score = ratio if ratio >= threshold else 0.0
+                if use_levenshtein:
+                    # Use combined approach
+                    string_ratio = SequenceMatcher(None, 
+                                                  str(val1).lower(), 
+                                                  str(val2).lower()).ratio()
+                    distance = levenshtein_distance(str(val1).lower(), str(val2).lower())
+                    max_len = max(len(str(val1)), len(str(val2)))
+                    levenshtein_ratio = 1.0 - (distance / max_len) if max_len > 0 else 0
+                    
+                    component_score = (string_ratio * 0.6 + levenshtein_ratio * 0.4)
+                else:
+                    # Just use sequence matcher
+                    component_score = SequenceMatcher(None, 
+                                                     str(val1).lower(), 
+                                                     str(val2).lower()).ratio()
+                
+                if component_score >= threshold:
+                    match_details[component] = 'fuzzy_match'
+                else:
+                    component_score = 0.0
+                    match_details[component] = 'no_match'
             
             total_score += component_score * weight
             total_weight += weight
+            match_details[f"{component}_score"] = round(component_score * 100, 1)
+            
         elif not val1 and not val2:
             # Both missing - neutral, don't penalize
-            pass
+            match_details[component] = 'both_missing'
         else:
-            # One present, one missing - penalize slightly
+            # One present, one missing - penalize
             total_weight += weight
+            match_details[component] = 'one_missing'
+            match_details[f"{component}_score"] = 0.0
     
     # Calculate final score
     if total_weight > 0:
         final_score = (total_score / total_weight) * 100
     else:
-        # Fall back to simple string similarity
-        ratio = SequenceMatcher(None, norm_addr1.lower(), norm_addr2.lower()).ratio()
-        final_score = ratio * 100
+        # Fall back to advanced string similarity
+        if use_levenshtein:
+            string_ratio = SequenceMatcher(None, norm_addr1.lower(), norm_addr2.lower()).ratio()
+            distance = levenshtein_distance(norm_addr1.lower(), norm_addr2.lower())
+            max_len = max(len(norm_addr1), len(norm_addr2))
+            levenshtein_ratio = 1.0 - (distance / max_len) if max_len > 0 else 0
+            final_score = ((string_ratio * 0.6 + levenshtein_ratio * 0.4) * 100)
+        else:
+            ratio = SequenceMatcher(None, norm_addr1.lower(), norm_addr2.lower()).ratio()
+            final_score = ratio * 100
     
-    logger.debug(f"Address match score: {final_score:.1f}% for:\n  '{addr1}'\n  '{addr2}'")
+    # Determine confidence level
+    if final_score >= 90:
+        confidence = 'very_high'
+    elif final_score >= 75:
+        confidence = 'high'
+    elif final_score >= 60:
+        confidence = 'moderate'
+    elif final_score >= 40:
+        confidence = 'low'
+    else:
+        confidence = 'very_low'
     
-    return final_score
+    logger.debug(f"Enhanced address match score: {final_score:.1f}% (confidence: {confidence}) for:\n  '{addr1}'\n  '{addr2}'")
+    
+    return {
+        'score': round(final_score, 2),
+        'confidence': confidence,
+        'match_details': match_details,
+        'components1': components1,
+        'components2': components2,
+        'normalized_addr1': norm_addr1,
+        'normalized_addr2': norm_addr2,
+        'errors': []
+    }
 
 
 def extract_addresses_from_text(text: str) -> List[Dict[str, Any]]:

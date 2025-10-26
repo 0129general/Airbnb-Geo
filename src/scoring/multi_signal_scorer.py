@@ -21,12 +21,24 @@ from scoring.streetview_matcher import StreetViewMatcher
 logger = logging.getLogger(__name__)
 
 # Scoring weights (should sum to 1.0) - Dynamic based on real estate availability
-def get_scoring_weights(real_estate_enabled=True, google_vision_available=False):
-    """Get scoring weights based on whether real estate search is enabled and Google Vision is available."""
+def get_scoring_weights(real_estate_enabled=True, google_vision_available=False, available_signals=None):
+    """
+    Get scoring weights based on available signals and data sources.
+    Dynamically adjusts weights based on which signals are available.
+    
+    Args:
+        real_estate_enabled: Whether real estate search is enabled
+        google_vision_available: Whether Google Vision OCR is available
+        available_signals: Dict indicating which signals have data (for dynamic adjustment)
+    
+    Returns:
+        Dictionary of weight assignments
+    """
+    # Base weights based on configuration
     if google_vision_available:
         # When Google Vision is available, increase OCR confidence significantly
         if real_estate_enabled:
-            return {
+            base_weights = {
                 'proximity': 0.30,      # 30% - Distance between candidate and scraped coordinates (reduced)
                 'location_type': 0.15,  # 15% - Geocoding accuracy (reduced)
                 'house_number': 0.35,   # 35% - House number match with OCR (increased due to Google Vision accuracy)
@@ -36,7 +48,7 @@ def get_scoring_weights(real_estate_enabled=True, google_vision_available=False)
             }
         else:
             # Google Vision but no real estate
-            return {
+            base_weights = {
                 'proximity': 0.25,      # 25% - Distance between candidate and scraped coordinates
                 'location_type': 0.15,  # 15% - Geocoding accuracy
                 'house_number': 0.40,   # 40% - House number match with OCR (heavily increased for Google Vision)
@@ -45,7 +57,7 @@ def get_scoring_weights(real_estate_enabled=True, google_vision_available=False)
                 'visual_features': 0.00 # 0%  - Visual features match (disabled without real estate)
             }
     elif real_estate_enabled:
-        return {
+        base_weights = {
             'proximity': 0.40,      # 40% - Distance between candidate and scraped coordinates
             'location_type': 0.20,  # 20% - Geocoding accuracy (ROOFTOP vs APPROXIMATE)
             'house_number': 0.20,   # 20% - House number match with OCR
@@ -56,7 +68,7 @@ def get_scoring_weights(real_estate_enabled=True, google_vision_available=False)
     else:
         # Redistribute weights when real estate is disabled
         # Increase OCR weight to 25%, NLP weight to 15%
-        return {
+        base_weights = {
             'proximity': 0.35,      # 35% - Distance between candidate and scraped coordinates
             'location_type': 0.20,  # 20% - Geocoding accuracy
             'house_number': 0.25,   # 25% - House number match with OCR (increased)
@@ -64,6 +76,37 @@ def get_scoring_weights(real_estate_enabled=True, google_vision_available=False)
             'hoa_poi': 0.05,       # 5%  - HOA/POI match with NLP
             'visual_features': 0.00 # 0%  - Visual features match (disabled without real estate)
         }
+    
+    # Dynamic weight adjustment based on available signals
+    if available_signals:
+        weights = base_weights.copy()
+        unavailable_weight = 0.0
+        
+        # Check which signals are unavailable and redistribute their weights
+        for signal, has_data in available_signals.items():
+            if not has_data and signal in weights:
+                unavailable_weight += weights[signal]
+                weights[signal] = 0.0
+        
+        # Redistribute unavailable weight proportionally to available signals
+        if unavailable_weight > 0:
+            available_count = sum(1 for s, w in weights.items() if w > 0)
+            if available_count > 0:
+                for signal in weights:
+                    if weights[signal] > 0:
+                        # Add proportional share of unavailable weight
+                        proportion = weights[signal] / (1.0 - unavailable_weight)
+                        weights[signal] += unavailable_weight * proportion
+        
+        # Normalize to ensure sum equals 1.0
+        total_weight = sum(weights.values())
+        if total_weight > 0:
+            weights = {k: v/total_weight for k, v in weights.items()}
+        
+        logger.debug(f"Dynamic weight adjustment: {weights}")
+        return weights
+    
+    return base_weights
 
 # Default weights for backward compatibility
 SCORING_WEIGHTS = get_scoring_weights(True)
@@ -447,6 +490,7 @@ def calculate_multi_signal_score(
 ) -> Dict[str, Any]:
     """
     Calculate multi-signal confidence score for an address candidate.
+    Includes signal agreement boosting, conflict penalties, and partial match handling.
     
     Args:
         candidate_address: The candidate address to score
@@ -478,8 +522,18 @@ def calculate_multi_signal_score(
                     logger.debug("Google Vision OCR detected from source tag - using enhanced scoring weights")
                     break
     
-    # Get appropriate scoring weights based on real estate status and Google Vision availability
-    scoring_weights = get_scoring_weights(real_estate_enabled, google_vision_available)
+    # Determine available signals for dynamic weight adjustment
+    available_signals = {
+        'proximity': bool(scraped_coordinates and geocode_result and 'location' in geocode_result),
+        'location_type': bool(geocode_result and 'location_type' in geocode_result),
+        'house_number': bool(ocr_data and (ocr_data.get('house_numbers') or ocr_data.get('ocr_address_data', {}).get('house_numbers'))),
+        'street_name': bool((nlp_data and nlp_data.get('street_names')) or (ocr_data and ocr_data.get('street_names'))),
+        'hoa_poi': bool(nlp_data and (nlp_data.get('hoa_names') or nlp_data.get('pois'))),
+        'visual_features': bool(vision_features and real_estate_enabled)
+    }
+    
+    # Get appropriate scoring weights with dynamic adjustment
+    scoring_weights = get_scoring_weights(real_estate_enabled, google_vision_available, available_signals)
     
     scores = {
         'proximity': 0.0,
@@ -625,9 +679,11 @@ def calculate_multi_signal_score(
     signals_used = list(dict.fromkeys(signals_used))
     evidence['signals_used'] = signals_used
     
-    # Add score boosting for multiple signals agreement
+    # Enhanced signal agreement and conflict detection
     score_boost = 0.0
+    conflict_penalty = 0.0
     positive_signals = sum(1 for score in scores.values() if score > 0)
+    high_confidence_signals = sum(1 for score in scores.values() if score >= 80)
     
     # Special case: Very high confidence OCR detection should get major boost
     ocr_house_confidence = 0
@@ -650,12 +706,21 @@ def calculate_multi_signal_score(
         score_boost += 8.0
         logger.debug(f"Good confidence OCR boost: +8% (OCR confidence: {ocr_house_confidence}%, match score: {scores['house_number']})")
     
-    # If 3+ signals contribute positively, add 10% bonus
-    if positive_signals >= 3:
-        score_boost += 10.0
-        logger.debug(f"Multiple signal boost: +10% ({positive_signals} positive signals)")
+    # Enhanced signal agreement boosting
+    if high_confidence_signals >= 4:
+        # Very strong agreement - 4+ signals with high scores
+        score_boost += 18.0
+        logger.debug(f"Very strong signal agreement: +18% ({high_confidence_signals} high-confidence signals)")
+    elif high_confidence_signals >= 3:
+        # Strong agreement - 3 signals with high scores
+        score_boost += 12.0
+        logger.debug(f"Strong signal agreement: +12% ({high_confidence_signals} high-confidence signals)")
+    elif positive_signals >= 3:
+        # Multiple positive signals
+        score_boost += 8.0
+        logger.debug(f"Multiple signal boost: +8% ({positive_signals} positive signals)")
     
-    # If both OCR and NLP found matching data, add 5% bonus
+    # If both OCR and NLP found matching data, add bonus
     has_ocr_match = (scores.get('house_number', 0) > 20 or 
                      (scores.get('street_name', 0) > 0 and 'OCR' in signals_used))
     has_nlp_match = (scores.get('street_name', 0) > 30 or 
@@ -665,8 +730,50 @@ def calculate_multi_signal_score(
         score_boost += 5.0
         logger.debug("OCR + NLP agreement boost: +5%")
     
-    # Apply boost (capped at 100)
-    overall_score = min(100.0, overall_score + score_boost)
+    # Conflict detection and penalties
+    conflict_signals = []
+    
+    # Check for proximity vs text-based signal conflicts
+    if scores.get('proximity', 0) >= 90 and scores.get('house_number', 0) <= 30:
+        # Very close proximity but poor house number match - suspicious
+        conflict_penalty += 8.0
+        conflict_signals.append('proximity_house_number')
+        logger.debug("Conflict detected: Very high proximity but poor house number match, -8% penalty")
+    elif scores.get('proximity', 0) >= 80 and scores.get('street_name', 0) <= 30:
+        # High proximity but poor street name match
+        conflict_penalty += 5.0
+        conflict_signals.append('proximity_street_name')
+        logger.debug("Conflict detected: High proximity but poor street name match, -5% penalty")
+    
+    # Check for geocoding vs OCR conflicts
+    if scores.get('location_type', 0) <= 50 and scores.get('house_number', 0) >= 90:
+        # Poor geocoding accuracy but excellent house number match - suspicious
+        conflict_penalty += 6.0
+        conflict_signals.append('geocoding_ocr')
+        logger.debug("Conflict detected: Poor geocoding but excellent OCR match, -6% penalty")
+    
+    # Check for strong partial match scenarios (enhance instead of penalize)
+    partial_match_boost = 0.0
+    
+    # Excellent house number but poor street (could be nearby street)
+    if scores.get('house_number', 0) >= 85 and scores.get('street_name', 0) <= 40:
+        partial_match_boost += 7.0
+        logger.debug("Strong partial match on house number: +7% boost")
+    
+    # Excellent street but poor house number (could be neighboring address)
+    elif scores.get('street_name', 0) >= 85 and scores.get('house_number', 0) <= 40:
+        partial_match_boost += 7.0
+        logger.debug("Strong partial match on street name: +7% boost")
+    
+    # Both house number and street are moderate (partial matches on both)
+    elif scores.get('house_number', 0) >= 50 and scores.get('street_name', 0) >= 50:
+        if scores.get('house_number', 0) + scores.get('street_name', 0) >= 130:
+            partial_match_boost += 5.0
+            logger.debug("Combined partial matches on address components: +5% boost")
+    
+    # Apply all adjustments
+    overall_score = overall_score + score_boost + partial_match_boost - conflict_penalty
+    overall_score = min(100.0, max(0.0, overall_score))  # Keep within 0-100 range
     
     # Add boost information to evidence
     if score_boost > 0:
@@ -1009,6 +1116,200 @@ def generate_address_candidates(
     
     return unique_candidates
 
+def perform_majority_voting(scored_candidates: List[Dict[str, Any]], threshold: float = 0.6) -> Optional[str]:
+    """
+    Implement majority voting for address selection.
+    
+    Args:
+        scored_candidates: List of scored address candidates
+        threshold: Minimum percentage of signals that must agree (0.0-1.0)
+    
+    Returns:
+        Address that has majority support, or None if no consensus
+    """
+    if not scored_candidates:
+        return None
+    
+    # Group candidates by normalized address
+    from collections import Counter
+    from nlp.address_normalizer import normalize_address
+    
+    normalized_votes = Counter()
+    address_mapping = {}
+    
+    for candidate in scored_candidates:
+        if candidate.get('overall_score', 0) > 40:  # Only count candidates with reasonable confidence
+            normalized = normalize_address(candidate['address']).lower()
+            normalized_votes[normalized] += 1
+            if normalized not in address_mapping:
+                address_mapping[normalized] = candidate['address']
+    
+    if not normalized_votes:
+        return None
+    
+    # Find the most common address
+    most_common = normalized_votes.most_common(1)[0]
+    vote_percentage = most_common[1] / len([c for c in scored_candidates if c.get('overall_score', 0) > 40])
+    
+    if vote_percentage >= threshold:
+        logger.info(f"Majority voting selected address with {vote_percentage:.0%} support")
+        return address_mapping[most_common[0]]
+    
+    return None
+
+
+def validate_distance_constraints(
+    candidate_address: str,
+    reference_coords: Tuple[float, float],
+    max_distance_km: float = 5.0
+) -> Tuple[bool, float]:
+    """
+    Validate that an address is within reasonable distance from reference coordinates.
+    
+    Args:
+        candidate_address: Address to validate
+        reference_coords: Reference latitude, longitude
+        max_distance_km: Maximum acceptable distance in kilometers
+    
+    Returns:
+        Tuple of (is_valid, distance_km)
+    """
+    if not reference_coords:
+        return True, 0.0  # Can't validate without reference
+    
+    # Geocode the candidate
+    geocode_result = geocode_address(candidate_address)
+    if not geocode_result:
+        return False, float('inf')
+    
+    candidate_coords = geocode_result.get('coordinates')
+    if not candidate_coords:
+        return False, float('inf')
+    
+    # Calculate distance
+    distance_km = calculate_distance(reference_coords, candidate_coords) / 1000.0
+    
+    is_valid = distance_km <= max_distance_km
+    if not is_valid:
+        logger.warning(f"Address '{candidate_address}' is {distance_km:.2f}km away, exceeding {max_distance_km}km limit")
+    
+    return is_valid, distance_km
+
+
+def resolve_conflicts(
+    scored_candidates: List[Dict[str, Any]],
+    ocr_data: Optional[Dict[str, Any]] = None,
+    nlp_data: Optional[Dict[str, Any]] = None
+) -> List[Dict[str, Any]]:
+    """
+    Resolve conflicts between contradictory signals.
+    
+    Args:
+        scored_candidates: List of scored candidates
+        ocr_data: OCR extracted data
+        nlp_data: NLP extracted data
+    
+    Returns:
+        Updated list with conflict penalties applied
+    """
+    if len(scored_candidates) < 2:
+        return scored_candidates
+    
+    # Identify conflicting signals
+    from nlp.address_normalizer import parse_address_components
+    
+    # Extract house numbers and street names from top candidates
+    top_candidates = scored_candidates[:3]
+    house_numbers = []
+    street_names = []
+    
+    for candidate in top_candidates:
+        components = parse_address_components(candidate['address'])
+        if components.get('house_number'):
+            house_numbers.append(components['house_number'])
+        if components.get('street_name'):
+            street_names.append(components['street_name'])
+    
+    # Check for conflicts
+    house_number_conflict = len(set(house_numbers)) > 1
+    street_name_conflict = len(set(street_names)) > 1
+    
+    # Apply penalties for conflicts
+    for candidate in scored_candidates:
+        if house_number_conflict:
+            # Check if this candidate's house number matches OCR/NLP data
+            components = parse_address_components(candidate['address'])
+            candidate_house = components.get('house_number')
+            
+            # Check against OCR data
+            ocr_match = False
+            if ocr_data and candidate_house:
+                ocr_numbers = ocr_data.get('house_numbers_found', [])
+                ocr_match = any(str(num) == str(candidate_house) for num in ocr_numbers)
+            
+            # Apply penalty if no OCR support
+            if not ocr_match and candidate_house:
+                penalty = min(10, candidate.get('overall_score', 0) * 0.1)
+                candidate['overall_score'] = max(0, candidate.get('overall_score', 0) - penalty)
+                candidate['conflict_penalty'] = penalty
+                logger.debug(f"Applied conflict penalty of {penalty:.1f} to '{candidate['address']}'")
+    
+    # Re-sort after applying penalties
+    scored_candidates.sort(key=lambda x: x.get('overall_score', 0), reverse=True)
+    return scored_candidates
+
+
+def validate_all_candidates(
+    scored_candidates: List[Dict[str, Any]],
+    reference_coords: Tuple[float, float],
+    ocr_data: Optional[Dict[str, Any]] = None,
+    nlp_data: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
+    """
+    Perform comprehensive validation on all candidates.
+    
+    Returns:
+        Dictionary with validation results
+    """
+    validation_results = {
+        'majority_vote_address': None,
+        'distance_validation': {},
+        'conflict_resolution_applied': False,
+        'validated_candidates': 0,
+        'invalid_candidates': []
+    }
+    
+    # Perform majority voting
+    majority_address = perform_majority_voting(scored_candidates)
+    validation_results['majority_vote_address'] = majority_address
+    
+    # Validate distance constraints
+    if reference_coords:
+        for candidate in scored_candidates:
+            is_valid, distance_km = validate_distance_constraints(
+                candidate['address'],
+                reference_coords,
+                max_distance_km=10.0  # More lenient for validation
+            )
+            candidate['distance_valid'] = is_valid
+            candidate['distance_km'] = distance_km
+            
+            if not is_valid:
+                validation_results['invalid_candidates'].append({
+                    'address': candidate['address'],
+                    'reason': f'Too far from reference ({distance_km:.2f}km)'
+                })
+            else:
+                validation_results['validated_candidates'] += 1
+    
+    # Apply conflict resolution
+    if ocr_data or nlp_data:
+        scored_candidates = resolve_conflicts(scored_candidates, ocr_data, nlp_data)
+        validation_results['conflict_resolution_applied'] = True
+    
+    return validation_results
+
+
 def select_best_address(
     scraped_data: Dict[str, Any],
     ocr_data: Optional[Dict[str, Any]] = None,
@@ -1018,7 +1319,7 @@ def select_best_address(
     airbnb_photos: Optional[List[str]] = None
 ) -> Dict[str, Any]:
     """
-    Select the best address from multiple candidates using multi-signal scoring.
+    Enhanced address selection with validation and cross-checking.
     
     Args:
         scraped_data: Data scraped from Airbnb (must include coordinates)
@@ -1028,7 +1329,7 @@ def select_best_address(
         real_estate_enabled: Whether real estate search is enabled (affects weights)
     
     Returns:
-        Dictionary with the best address and scoring details
+        Dictionary with the best address and comprehensive scoring details
     """
     # Generate address candidates
     candidates = generate_address_candidates(scraped_data, ocr_data, nlp_data, vision_data)
@@ -1078,6 +1379,24 @@ def select_best_address(
         logger.debug(f"  Candidate {i}: {candidate[:60]}... scored {score_result['overall_score']:.1f}")
         
         scored_candidates.append(score_result)
+    
+    # Perform validation and cross-checking
+    validation_results = validate_all_candidates(
+        scored_candidates,
+        scraped_coords,
+        ocr_data,
+        nlp_data
+    )
+    
+    # Apply majority voting boost if consensus exists
+    if validation_results.get('majority_vote_address'):
+        for candidate in scored_candidates:
+            if normalize_address(candidate['address']).lower() == normalize_address(validation_results['majority_vote_address']).lower():
+                boost = min(10, 100 - candidate['overall_score'])  # Up to 10% boost
+                candidate['overall_score'] += boost
+                candidate['majority_vote_boost'] = boost
+                logger.info(f"Applied majority vote boost of {boost:.1f} to '{candidate['address']}'")
+                break
     
     # Apply Street View visual comparison if photos are available
     # NOTE: Currently disabled due to 30-second timeout constraints
