@@ -8,6 +8,11 @@ This is an advanced Flask web application that helps users verify the exact loca
 - **Quick Verify Mode** (Default): 5-10 second analysis for immediate results
 - **Deep Analysis Queue**: Background processing for thorough verification with rate limiting to avoid Airbnb blocking
 
+**New Monitoring & Observability**: Complete Prometheus-based monitoring with real-time dashboard:
+- **Metrics Collection**: Comprehensive tracking of verifications, API calls, system resources, and background jobs
+- **Real-Time Dashboard**: Beautiful monitoring interface at `/monitoring` with charts and alerts
+- **Prometheus Integration**: Standard `/metrics` endpoint for external monitoring tools
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
