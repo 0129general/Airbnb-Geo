@@ -271,10 +271,23 @@ def google_vision_fallback(image_bytes: bytes) -> Dict[str, Any]:
     
     try:
         # Import Tesseract OCR module
-        from src.ocr.tesseract_ocr import tesseract_ocr
+        from ocr.tesseract_ocr import TesseractHouseNumberDetector
         
         # Use Tesseract as fallback
-        result = tesseract_ocr.detect_text(image_bytes)
+        tesseract_ocr = TesseractHouseNumberDetector()
+        
+        # Convert bytes to numpy array for Tesseract
+        import io
+        from PIL import Image
+        import numpy as np
+        import cv2
+        
+        image = Image.open(io.BytesIO(image_bytes))
+        if image.mode != 'RGB':
+            image = image.convert('RGB')
+        img_array = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+        
+        result = tesseract_ocr.detect_house_numbers(img_array)
         result['fallback_used'] = True
         result['fallback_method'] = 'tesseract_ocr'
         
@@ -283,7 +296,7 @@ def google_vision_fallback(image_bytes: bytes) -> Dict[str, Any]:
     except Exception as e:
         logger.error(f"Tesseract fallback also failed: {str(e)}")
         return {
-            'error': 'Both Google Vision and Tesseract failed',
+            'error': f'Both Google Vision and Tesseract failed: {str(e)}',
             'house_numbers_found': [],
             'all_text': [],
             'fallback_used': True,
@@ -299,7 +312,7 @@ def apify_fallback(listing_url: str) -> Dict[str, Any]:
     
     try:
         # Import basic scraper module
-        from src.extraction.scraper import get_airbnb_location_data
+        from extraction.scraper import get_airbnb_location_data
         
         # Use basic scraper as fallback
         result = get_airbnb_location_data(listing_url)
@@ -349,14 +362,43 @@ def get_circuit_breaker_status(service_name: str) -> Dict[str, Any]:
     
     cb = circuit_breakers[service_name]
     
-    return {
+    # CircuitBreaker object attributes vary, so handle gracefully
+    status = {
         'exists': True,
         'service': service_name,
-        'state': str(cb.current_state),
-        'failure_count': cb.failure_count,
-        'last_failure': cb.last_failure_time if hasattr(cb, 'last_failure_time') else None,
-        'success_count': cb.success_count if hasattr(cb, 'success_count') else 0
+        'state': 'closed',  # Default state
+        'failure_count': 0,
+        'last_failure': None,
+        'success_count': 0
     }
+    
+    # Try to get actual state
+    if hasattr(cb, 'state'):
+        status['state'] = str(cb.state)
+    elif hasattr(cb, 'current_state'):
+        status['state'] = str(cb.current_state)
+    elif hasattr(cb, '_state'):
+        status['state'] = str(cb._state)
+    
+    # Get failure count
+    if hasattr(cb, 'failure_count'):
+        status['failure_count'] = cb.failure_count
+    elif hasattr(cb, '_failure_count'):
+        status['failure_count'] = cb._failure_count
+        
+    # Get last failure time
+    if hasattr(cb, 'last_failure_time'):
+        status['last_failure'] = cb.last_failure_time
+    elif hasattr(cb, '_last_failure'):
+        status['last_failure'] = cb._last_failure
+        
+    # Get success count
+    if hasattr(cb, 'success_count'):
+        status['success_count'] = cb.success_count
+    elif hasattr(cb, '_success_count'):
+        status['success_count'] = cb._success_count
+        
+    return status
 
 
 def get_all_circuit_breaker_statuses() -> Dict[str, Dict]:
