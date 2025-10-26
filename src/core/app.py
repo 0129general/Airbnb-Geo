@@ -1530,8 +1530,7 @@ def queue_dashboard():
         # Get completed jobs from last 24 hours for metrics
         cutoff_time = datetime.utcnow() - timedelta(hours=24)
         completed_jobs = JobQueue.query.filter(
-            JobQueue.status == 'completed'
-        ).filter(
+            JobQueue.status == 'completed',
             JobQueue.completed_at > cutoff_time
         ).all()
         
@@ -1547,8 +1546,7 @@ def queue_dashboard():
         # Calculate success rate
         from sqlalchemy import or_
         total_finished = JobQueue.query.filter(
-            JobQueue.completed_at > cutoff_time
-        ).filter(
+            JobQueue.completed_at > cutoff_time,
             or_(JobQueue.status == 'completed', JobQueue.status == 'failed')
         ).count()
         
@@ -1946,8 +1944,7 @@ def clear_old_jobs():
         # Delete old completed jobs
         from sqlalchemy import or_
         deleted = JobQueue.query.filter(
-            or_(JobQueue.status == 'completed', JobQueue.status == 'cancelled')
-        ).filter(
+            or_(JobQueue.status == 'completed', JobQueue.status == 'cancelled'),
             JobQueue.completed_at < cutoff_time
         ).delete()
         
@@ -1971,8 +1968,7 @@ def api_queue_stats():
         # Get performance metrics
         cutoff_time = datetime.utcnow() - timedelta(hours=24)
         completed_jobs = JobQueue.query.filter(
-            JobQueue.status == 'completed'
-        ).filter(
+            JobQueue.status == 'completed',
             JobQueue.completed_at > cutoff_time
         ).all()
         
@@ -1988,8 +1984,7 @@ def api_queue_stats():
         # Calculate success rate
         from sqlalchemy import or_
         total_finished = JobQueue.query.filter(
-            JobQueue.completed_at > cutoff_time
-        ).filter(
+            JobQueue.completed_at > cutoff_time,
             or_(JobQueue.status == 'completed', JobQueue.status == 'failed')
         ).count()
         
@@ -2075,8 +2070,7 @@ def monitoring_dashboard():
         
         # Success rate calculation
         completed_verifications = VerificationResult.query.filter(
-            VerificationResult.created_at > one_hour_ago
-        ).filter(
+            VerificationResult.created_at > one_hour_ago,
             VerificationResult.processing_status == 'completed'
         ).count()
         
@@ -2086,8 +2080,7 @@ def monitoring_dashboard():
         pending_jobs = JobQueue.query.filter_by(status='pending').count()
         processing_jobs = JobQueue.query.filter_by(status='processing').count()
         failed_jobs = JobQueue.query.filter(
-            JobQueue.status == 'failed'
-        ).filter(
+            JobQueue.status == 'failed',
             JobQueue.completed_at > one_hour_ago
         ).count()
         
