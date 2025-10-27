@@ -1388,15 +1388,14 @@ def quick_verify_handler():
         # Generate session ID
         session_id = str(uuid.uuid4())
         
-        # Create or update verification result in database
-        verification_result = VerificationResult.get_or_create(
+        # Create verification result in database
+        verification_result = VerificationResult(
             session_id=session_id,
             airbnb_url=airbnb_url,
-            analysis_mode="quick_verify"
+            extracted_data=json.dumps({"status": "processing"}),
+            processing_status="processing"
         )
-        
-        # Update status to processing
-        verification_result.processing_status = "processing"
+        db.session.add(verification_result)
         db.session.commit()
         
         # Perform quick verification with timeout
