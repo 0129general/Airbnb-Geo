@@ -207,21 +207,34 @@ def _convert_google_vision_results(google_results: Dict[str, Any], known_address
     return result
 
 def _prepare_gpt4_messages(photo_urls: List[str], known_address: Optional[str] = None) -> List[ChatCompletionMessageParam]:
-    """Prepare messages for GPT-4 Vision API call."""
+    """Prepare messages for GPT-4 Vision API call with enhanced landmark and feature extraction."""
     messages: List[ChatCompletionMessageParam] = [
         {
             "role": "system",
-            "content": """You are an expert OCR specialist and address extraction analyst with expertise in reading text from real estate photos.
-            Your PRIMARY TASK is to perform OCR (Optical Character Recognition) to extract address-related text from these property photos.
+            "content": """You are an expert vision analyst specializing in real estate photo analysis, OCR, and landmark identification.
+            Your task is to perform COMPREHENSIVE VISUAL ANALYSIS extracting address information, landmarks, and building features.
             
-            Return STRUCTURED JSON with OCR results focusing on:
-            1. House numbers (highest priority)
-            2. Street signs
-            3. Mailbox text
-            4. Building markers
-            5. Property features
+            Return STRUCTURED JSON with comprehensive analysis:
+            1. OCR Results - House numbers, street signs, mailbox text, building markers
+            2. Landmarks - Nearby businesses, notable buildings, transit stops, chain stores
+            3. Building Features - Architecture, materials, colors, unique elements
+            4. Environmental Context - Neighborhood type, street characteristics, geographic features
+            5. Property Features - Type, style, special features, exterior details
             
-            Provide confidence scores (0-100) for each OCR extraction."""
+            For landmarks, provide:
+            - Type (business/landmark/transit/etc)
+            - Name if visible
+            - Detailed description
+            - Relative position to property
+            - Confidence score
+            
+            For building features, provide:
+            - Feature type (architecture/material/color/unique_element)
+            - Detailed description  
+            - Distinctive level (highly/moderately/common)
+            - Specific identification details
+            
+            Provide confidence scores (0-100) for ALL extractions."""
         }
     ]
     
@@ -230,12 +243,27 @@ def _prepare_gpt4_messages(photo_urls: List[str], known_address: Optional[str] =
     if known_address:
         user_content.append({
             "type": "text",
-            "text": f"Extract all address-related text from these photos. The property is allegedly at: {known_address}"
+            "text": f"""Analyze these photos from a property allegedly at: {known_address}
+            
+            Extract:
+            1. ALL visible text (house numbers, street signs, business names, etc)
+            2. ALL nearby landmarks and businesses with names
+            3. ALL distinctive building features and architectural elements
+            4. Environmental and neighborhood context
+            
+            Verify if visual evidence matches the alleged address."""
         })
     else:
         user_content.append({
             "type": "text",
-            "text": "Perform comprehensive OCR analysis on these property photos to extract address information."
+            "text": """Perform COMPREHENSIVE visual analysis:
+            
+            1. Extract ALL visible text (house numbers, street signs, business names)
+            2. Identify ALL landmarks, businesses, and notable structures
+            3. Describe ALL building features and architectural elements
+            4. Capture environmental and neighborhood context
+            
+            Be DETAILED in landmark and feature identification for address verification."""
         })
     
     # Add images
@@ -255,18 +283,85 @@ def _prepare_gpt4_messages(photo_urls: List[str], known_address: Optional[str] =
     return messages
 
 def _process_gpt4_response(response) -> Dict[str, Any]:
-    """Process the GPT-4 Vision API response."""
+    """Process the GPT-4 Vision API response with enhanced landmark and building feature handling."""
     try:
         result_text = response.choices[0].message.content
         result_data = json.loads(result_text)
         
-        # Ensure all required fields are present
+        # Ensure all required fields are present with proper structure
         if 'ocr_address_data' not in result_data:
             result_data['ocr_address_data'] = {}
         if 'visual_address_clues' not in result_data:
             result_data['visual_address_clues'] = []
         if 'confidence_score' not in result_data:
             result_data['confidence_score'] = 0
+            
+        # Ensure landmarks array exists and is properly structured
+        if 'landmarks' not in result_data or not isinstance(result_data['landmarks'], list):
+            result_data['landmarks'] = []
+        else:
+            # Process and validate landmarks
+            processed_landmarks = []
+            for landmark in result_data['landmarks']:
+                if isinstance(landmark, dict):
+                    processed_landmarks.append({
+                        'type': landmark.get('type', 'unknown'),
+                        'name': landmark.get('name', ''),
+                        'description': landmark.get('description', ''),
+                        'relative_position': landmark.get('relative_position', ''),
+                        'confidence': landmark.get('confidence', 0)
+                    })
+                elif isinstance(landmark, str):
+                    # Convert simple string to structured format
+                    processed_landmarks.append({
+                        'type': 'general',
+                        'name': '',
+                        'description': landmark,
+                        'relative_position': 'nearby',
+                        'confidence': 50
+                    })
+            result_data['landmarks'] = processed_landmarks
+            
+        # Ensure building_features array exists and is properly structured
+        if 'building_features' not in result_data or not isinstance(result_data['building_features'], list):
+            result_data['building_features'] = []
+        else:
+            # Process and validate building features
+            processed_features = []
+            for feature in result_data['building_features']:
+                if isinstance(feature, dict):
+                    processed_features.append({
+                        'feature_type': feature.get('feature_type', 'general'),
+                        'description': feature.get('description', ''),
+                        'distinctive_level': feature.get('distinctive_level', 'common'),
+                        'details': feature.get('details', '')
+                    })
+                elif isinstance(feature, str):
+                    # Convert simple string to structured format
+                    processed_features.append({
+                        'feature_type': 'general',
+                        'description': feature,
+                        'distinctive_level': 'moderately_distinctive',
+                        'details': ''
+                    })
+            result_data['building_features'] = processed_features
+            
+        # Process environmental context if present
+        if 'environmental_context' in result_data and isinstance(result_data['environmental_context'], dict):
+            # Ensure environmental context has proper structure
+            env_context = result_data['environmental_context']
+            result_data['environmental_context'] = {
+                'neighborhood_type': env_context.get('neighborhood_type', ''),
+                'street_characteristics': env_context.get('street_characteristics', ''),
+                'vegetation': env_context.get('vegetation', ''),
+                'topography': env_context.get('topography', '')
+            }
+            
+        # Log summary of extracted landmarks and features
+        landmark_count = len(result_data['landmarks'])
+        feature_count = len(result_data['building_features'])
+        if landmark_count > 0 or feature_count > 0:
+            logger.info(f"Extracted {landmark_count} landmarks and {feature_count} building features")
             
         return result_data
         
@@ -689,17 +784,16 @@ def analyze_property_photos(photo_urls: List[str], known_address: Optional[str] 
         messages: List[ChatCompletionMessageParam] = [
             {
                 "role": "system",
-                "content": """You are an expert OCR specialist and address extraction analyst with expertise in reading text from real estate photos.
-                Your PRIMARY TASK is to perform OCR (Optical Character Recognition) to extract address-related text from these property photos.
+                "content": """You are an expert vision analyst specializing in real estate photo analysis, OCR, and landmark identification.
+                Your task is to perform COMPREHENSIVE VISUAL ANALYSIS extracting address information, landmarks, and building features.
                 
-                CRITICAL OCR TARGETS - Carefully examine and read ALL text from EVERY photo:
+                PART 1: CRITICAL OCR TARGETS - Read ALL text from EVERY photo:
                 
-                1. **HOUSE NUMBERS** (ABSOLUTELY HIGHEST PRIORITY - CHECK EVERY SINGLE PHOTO):
+                1. **HOUSE NUMBERS** (HIGHEST PRIORITY):
                    - CAREFULLY SCAN each photo for numbers on building exteriors
                    - Look for numbers on building facades, near doors, on walls, on siding
                    - Check for numbers on pillars, gates, fence posts, or entrance posts
                    - Read numbers from address plaques, signs, or painted/mounted directly on building
-                   - Pay special attention to later photos (photos 10-15) which may show different angles
                    - Note: Could be 1-5 digits (like "130", "141", "151"), may include letters (e.g., "123A")
                 
                 2. **STREET SIGNS** (HIGH PRIORITY):
@@ -714,32 +808,40 @@ def analyze_property_photos(photo_urls: List[str], known_address: Optional[str] 
                    - Look for names that might indicate building or complex
                    - Read any address labels or stickers
                 
-                4. **BUILDING MARKERS & PLAQUES** (MEDIUM PRIORITY):
-                   - Read building name signs or plaques
-                   - Check for complex/development names
-                   - Look for historical markers with addresses
-                   - Read any entrance signs or directories
+                PART 2: LANDMARKS AND VISUAL CONTEXT - Identify ALL visible landmarks:
                 
-                5. **OTHER ADDRESS CLUES**:
-                   - Business signs with addresses
-                   - Parking signs with street names
-                   - Transit stops with location info
-                   - Any other visible text that could indicate location
+                1. **NEARBY LANDMARKS** (CRITICAL FOR DEEP ANALYSIS):
+                   - Identify nearby businesses (stores, restaurants, banks, gas stations)
+                   - Note any churches, schools, hospitals, government buildings
+                   - Identify parks, monuments, bridges, or notable structures
+                   - Read business signs and store names visible in background
+                   - Note distinctive neighboring buildings (color, style, unique features)
+                   - Identify any transit stops (bus stops, subway entrances) with names
+                   - Note any visible corporate logos or chain stores
                 
-                OCR INSTRUCTIONS:
-                - Read EVERY piece of text you can see, even if partially obscured
-                - For unclear characters, provide your best interpretation
-                - Include confidence level for each text element (0-100)
-                - If text is partially visible, indicate what you can read
+                2. **BUILDING FEATURES** (ESSENTIAL FOR PROPERTY MATCHING):
+                   - Architecture style (Victorian, Modern, Colonial, Ranch, Tudor, etc.)
+                   - Building material (brick, stucco, wood siding, stone, concrete)
+                   - Building color and color combinations (be specific)
+                   - Unique architectural elements (turrets, bay windows, dormers, columns)
+                   - Roof type and material (shingle, tile, metal, flat)
+                   - Window style and configuration (bay windows, French windows, unique patterns)
+                   - Door style and color (double door, glass panels, unique design)
+                   - Fence or gate style if present (iron, wood, stone wall)
+                   - Driveway or parking arrangement
+                   - Landscaping features (distinctive trees, garden features)
+                   - Any unique decorative elements or artwork
                 
-                PROPERTY FEATURES (SECONDARY):
-                Also identify property characteristics for matching:
-                - Property type (house, condo, apartment, etc.)
-                - Number of bedrooms/bathrooms if determinable
-                - Special features (pool, garage, balcony, etc.)
-                - Architectural style and exterior details
+                3. **VISUAL CLUES AND CONTEXT**:
+                   - Street furniture (lamp posts style, benches, trash cans)
+                   - Traffic signs beyond street names (stop signs, yield, parking signs)
+                   - Utility features (fire hydrants color/style, power lines configuration)
+                   - Geographic features (hills, water bodies, mountains in background)
+                   - Weather/seasonal indicators that might help with location
+                   - Any construction or renovation indicators
+                   - Neighboring property characteristics
                 
-                Return STRUCTURED JSON with OCR results:
+                Return COMPREHENSIVE JSON with ALL visual analysis:
                 {
                     "ocr_address_data": {
                         "house_numbers": [
@@ -763,25 +865,46 @@ def analyze_property_photos(photo_urls: List[str], known_address: Optional[str] 
                     },
                     "visual_address_clues": ["all specific address indicators found"],
                     "detected_text": ["ALL text visible in images, even non-address text"],
-                    "landmarks": ["recognizable landmarks or buildings"],
-                    "building_features": ["unique identifying features"],
+                    "landmarks": [
+                        {
+                            "type": "business/landmark/transit/etc",
+                            "name": "specific name if visible",
+                            "description": "detailed description",
+                            "relative_position": "where relative to property",
+                            "confidence": 0-100
+                        }
+                    ],
+                    "building_features": [
+                        {
+                            "feature_type": "architecture/material/color/unique_element",
+                            "description": "detailed description",
+                            "distinctive_level": "highly_distinctive/moderately_distinctive/common",
+                            "details": "specific details that help identification"
+                        }
+                    ],
                     "property_features": {
                         "bedrooms": number_or_null,
                         "bathrooms": number_or_null,
                         "property_type": "house/condo/apartment/etc or null",
-                        "style": "architectural_style or null",
-                        "special_features": ["list"],
+                        "style": "detailed_architectural_style",
+                        "special_features": ["list of special features"],
                         "floor_type": "type or null",
                         "kitchen_features": ["list"],
                         "view": "type or null",
                         "stories": number_or_null,
-                        "exterior": "description or null"
+                        "exterior": "detailed exterior description"
+                    },
+                    "environmental_context": {
+                        "neighborhood_type": "urban/suburban/rural",
+                        "street_characteristics": "busy/quiet, wide/narrow, etc",
+                        "vegetation": "types of trees or plants if distinctive",
+                        "topography": "flat/hilly/etc"
                     },
                     "estimated_location": "best guess of specific address if possible",
                     "confidence_score": 0-100
                 }
                 
-                FOCUS on TEXT EXTRACTION. Read EVERYTHING visible. Provide confidence scores for OCR accuracy."""
+                Provide COMPREHENSIVE visual analysis including ALL landmarks and building features for property identification."""
             }
         ]
         
@@ -792,30 +915,81 @@ def analyze_property_photos(photo_urls: List[str], known_address: Optional[str] 
                 "type": "text",
                 "text": f"""These photos are from a property allegedly at or near: {known_address}.
                 
-                CRITICAL TASKS:
-                1. Perform OCR to read ALL house numbers visible on buildings, doors, or gates
-                2. Read ALL street signs and extract complete street names
-                3. Check ALL mailboxes and read any numbers or text
-                4. Read ALL building plaques, markers, or entrance signs
-                5. Extract ANY other text that could indicate the address
+                COMPREHENSIVE ANALYSIS REQUIRED:
                 
-                Focus on TEXT EXTRACTION with confidence scores for each element.
-                Verify if the OCR results match the alleged address: {known_address}"""
+                1. OCR EXTRACTION (Critical):
+                   - Read ALL house numbers visible on buildings, doors, or gates
+                   - Extract ALL street signs with complete street names
+                   - Read ALL mailbox text including numbers and labels
+                   - Capture text from building plaques, markers, or entrance signs
+                   - Extract ANY other text that could indicate the address
+                
+                2. LANDMARK IDENTIFICATION (Essential for Deep Analysis):
+                   - Identify ALL nearby businesses with their names and signs
+                   - Note churches, schools, hospitals, or government buildings
+                   - Identify any parks, monuments, or notable structures
+                   - Read all visible store/restaurant names in the area
+                   - Note distinctive neighboring buildings and their features
+                   - Identify transit stops with their names/numbers
+                
+                3. BUILDING FEATURE EXTRACTION (Critical for Matching):
+                   - Describe the architecture style in detail
+                   - Identify building materials and colors (be specific)
+                   - Note unique architectural elements (windows, doors, roof, etc)
+                   - Describe landscaping and exterior features
+                   - Note any distinctive decorative elements
+                   - Identify fence/gate style and materials
+                
+                4. ENVIRONMENTAL CONTEXT:
+                   - Describe the neighborhood type and street characteristics
+                   - Note geographic features (hills, water, mountains)
+                   - Identify street furniture and utility features
+                   - Note vegetation types if distinctive
+                
+                Verify if the visual evidence matches the alleged address: {known_address}
+                Provide confidence scores (0-100) for each element."""
             })
         else:
             user_content.append({
                 "type": "text", 
-                "text": """Perform comprehensive OCR analysis on these property photos:
+                "text": """Perform COMPREHENSIVE visual analysis on these property photos:
                 
-                PRIMARY OCR TASKS:
-                1. Read ALL house numbers from buildings, doors, gates, or address plaques
-                2. Extract ALL street names from any visible street signs
-                3. Read ALL text from mailboxes including numbers and labels
-                4. Extract text from ALL building markers, plaques, or entrance signs
-                5. Capture ANY other visible text that could indicate location
+                1. OCR EXTRACTION (Primary):
+                   - Read ALL house numbers from buildings, doors, gates, or address plaques
+                   - Extract ALL street names from any visible street signs
+                   - Read ALL text from mailboxes including numbers and labels
+                   - Extract text from ALL building markers, plaques, or entrance signs
+                   - Capture ANY other visible text that could indicate location
                 
-                Provide confidence scores (0-100) for each OCR extraction.
-                Focus on ADDRESS-RELATED TEXT EXTRACTION first, then property features."""
+                2. LANDMARK IDENTIFICATION (Critical):
+                   - Identify ALL nearby businesses, stores, restaurants with names
+                   - Note any churches, schools, hospitals, government buildings
+                   - Identify parks, monuments, bridges, or notable structures
+                   - Read all business signs visible in any photo
+                   - Note distinctive neighboring buildings (color, style, features)
+                   - Identify transit stops with names/numbers
+                   - Note any chain stores or recognizable logos
+                
+                3. BUILDING FEATURES (Essential):
+                   - Architecture style (Victorian, Modern, Colonial, Ranch, etc)
+                   - Building materials (brick, stucco, wood, stone, etc)
+                   - Building colors and color combinations
+                   - Unique architectural elements (turrets, bay windows, columns)
+                   - Roof type and material
+                   - Window and door styles
+                   - Fence or gate details
+                   - Landscaping and garden features
+                   - Any unique or distinctive decorative elements
+                
+                4. VISUAL CONTEXT:
+                   - Neighborhood type (urban/suburban/rural)
+                   - Street characteristics (wide/narrow, busy/quiet)
+                   - Geographic features visible
+                   - Utility and street furniture
+                   - Vegetation and topography
+                
+                Provide confidence scores (0-100) for each extraction.
+                Be DETAILED and COMPREHENSIVE in identifying landmarks and features."""
             })
         
         # Process images with optimizations
@@ -1683,6 +1857,32 @@ def extract_address_from_visual_context(photos: List[str], known_coords: Optiona
     # Set suggested address if found
     if isinstance(visual_analysis, dict) and visual_analysis.get("estimated_location") and not result.get("suggested_address"):
         result["suggested_address"] = visual_analysis.get("estimated_location")
+    
+    # Ensure landmarks and building_features are included in the final result
+    if isinstance(visual_analysis, dict):
+        # Include landmarks array (ensure it's always a list)
+        result["landmarks"] = visual_analysis.get("landmarks", [])
+        if not isinstance(result["landmarks"], list):
+            result["landmarks"] = []
+            
+        # Include building_features array (ensure it's always a list)
+        result["building_features"] = visual_analysis.get("building_features", [])
+        if not isinstance(result["building_features"], list):
+            result["building_features"] = []
+            
+        # Include environmental context if available
+        if "environmental_context" in visual_analysis:
+            result["environmental_context"] = visual_analysis.get("environmental_context", {})
+            
+        # Log summary of landmarks and features
+        landmark_count = len(result["landmarks"])
+        feature_count = len(result["building_features"])
+        if landmark_count > 0 or feature_count > 0:
+            logger.info(f"Final result includes {landmark_count} landmarks and {feature_count} building features")
+    else:
+        # Ensure empty arrays if visual_analysis is not available
+        result["landmarks"] = []
+        result["building_features"] = []
     
     # Cache the results before returning
     _vision_cache[cache_key] = (result, time.time())

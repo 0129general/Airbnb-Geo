@@ -511,6 +511,291 @@
         </div>
     </div>
     
+    <!-- Deep Analysis Evidence Breakdown (if thorough mode) -->
+    {% if location_data.evidence_breakdown and location_data.processing_mode == 'deep' %}
+    <div class="result-card mb-4">
+        <div class="result-card-header gradient-accent">
+            <h4 class="mb-0">
+                <i class="fas fa-microscope me-2"></i> Deep Analysis Evidence Breakdown
+            </h4>
+        </div>
+        <div class="card-body p-4">
+            <!-- Processing Summary -->
+            <div class="row mb-4">
+                <div class="col-md-3 text-center">
+                    <div class="stat-card">
+                        <i class="fas fa-clock text-primary mb-2" style="font-size: 2rem;"></i>
+                        <div class="stat-value">{{ location_data.processing_time_seconds|round(1) }}s</div>
+                        <div class="stat-label">Processing Time</div>
+                    </div>
+                </div>
+                <div class="col-md-3 text-center">
+                    <div class="stat-card">
+                        <i class="fas fa-images text-info mb-2" style="font-size: 2rem;"></i>
+                        <div class="stat-value">{% if location_data.photos %}{{ location_data.photos|length }}{% else %}0{% endif %}</div>
+                        <div class="stat-label">Photos Analyzed</div>
+                    </div>
+                </div>
+                <div class="col-md-3 text-center">
+                    <div class="stat-card">
+                        <i class="fas fa-signal text-success mb-2" style="font-size: 2rem;"></i>
+                        <div class="stat-value">{{ location_data.evidence_breakdown.signals_used|length }}</div>
+                        <div class="stat-label">Signals Used</div>
+                    </div>
+                </div>
+                <div class="col-md-3 text-center">
+                    <div class="stat-card">
+                        <i class="fas fa-map-marked-alt text-warning mb-2" style="font-size: 2rem;"></i>
+                        <div class="stat-value">{{ location_data.address_candidates|length if location_data.address_candidates else 1 }}</div>
+                        <div class="stat-label">Candidates Analyzed</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Processing Stages Timeline -->
+            <h6 class="fw-semibold mb-3"><i class="fas fa-stream me-2"></i> Processing Stages</h6>
+            <div class="mb-4">
+                {% for stage in location_data.evidence_breakdown.processing_stages %}
+                <div class="d-flex align-items-center mb-2">
+                    <div class="badge bg-primary me-3">{{ loop.index }}</div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold">{{ stage|replace('_', ' ')|title }}</span>
+                            {% if location_data.evidence_breakdown.timing[stage] %}
+                            <small class="text-muted">{{ location_data.evidence_breakdown.timing[stage]|round(2) }}s</small>
+                            {% endif %}
+                        </div>
+                        {% if location_data.evidence_breakdown.timing[stage] %}
+                        <div class="progress mt-1" style="height: 4px;">
+                            <div class="progress-bar" 
+                                 style="width: {{ (location_data.evidence_breakdown.timing[stage] / location_data.evidence_breakdown.timing.total * 100)|round }}%">
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            
+            <!-- Confidence Components Breakdown -->
+            {% if location_data.evidence_breakdown.confidence_components %}
+            <h6 class="fw-semibold mb-3"><i class="fas fa-chart-pie me-2"></i> Confidence Components</h6>
+            <div class="row">
+                {% for component, score in location_data.evidence_breakdown.confidence_components.items() %}
+                <div class="col-md-6 mb-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>{{ component|replace('_', ' ')|title }}</span>
+                        <span class="fw-semibold">{{ score|round|int }}%</span>
+                    </div>
+                    <div class="progress" style="height: 10px;">
+                        <div class="progress-bar" 
+                             style="width: {{ score }}%; background: linear-gradient(90deg, #667eea, #764ba2);">
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Street View Data Section -->
+    {% if location_data.street_view_metadata %}
+    <div class="result-card mb-4">
+        <div class="result-card-header">
+            <h4 class="mb-0">
+                <i class="fas fa-street-view me-2"></i> Street View Analysis
+            </h4>
+        </div>
+        <div class="card-body p-4">
+            <div class="row">
+                <div class="col-md-8">
+                    {% if location_data.street_view_metadata.available %}
+                    <div class="alert alert-success">
+                        <i class="fas fa-check-circle me-2"></i>
+                        <strong>Street View Available</strong> - Visual verification possible
+                    </div>
+                    <div class="row mb-3">
+                        {% if location_data.street_view_metadata.panorama_id %}
+                        <div class="col-md-6">
+                            <strong>Panorama ID:</strong> {{ location_data.street_view_metadata.panorama_id[:20] }}...
+                        </div>
+                        {% endif %}
+                        {% if location_data.street_view_metadata.date %}
+                        <div class="col-md-6">
+                            <strong>Image Date:</strong> {{ location_data.street_view_metadata.date }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% if location_data.street_view_match %}
+                    <h6 class="fw-semibold mb-2">Visual Match Results</h6>
+                    <div class="p-3 bg-light rounded">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Match Confidence:</span>
+                            <strong>{{ location_data.street_view_match.confidence|round|int }}%</strong>
+                        </div>
+                        {% if location_data.street_view_match.features_matched %}
+                        <small class="text-muted">Matched features: {{ location_data.street_view_match.features_matched|join(', ') }}</small>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                    {% else %}
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Street View Not Available</strong> - {{ location_data.street_view_metadata.error_message|default('No street view imagery at this location') }}
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="col-md-4">
+                    {% if location_data.latitude and location_data.longitude %}
+                    <a href="https://www.google.com/maps/@{{ location_data.latitude }},{{ location_data.longitude }},3a,75y,0h,90t" 
+                       target="_blank" class="btn btn-primary w-100">
+                        <i class="fas fa-external-link-alt me-2"></i> Open Street View
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Visual Clues and Landmarks Section -->
+    {% if location_data.landmarks or location_data.building_features %}
+    <div class="result-card mb-4">
+        <div class="result-card-header gradient-accent">
+            <h4 class="mb-0">
+                <i class="fas fa-landmark me-2"></i> Visual Clues & Landmarks
+            </h4>
+        </div>
+        <div class="card-body p-4">
+            <div class="row">
+                {% if location_data.landmarks %}
+                <div class="col-md-6">
+                    <h6 class="fw-semibold mb-3"><i class="fas fa-map-pin me-2"></i> Detected Landmarks</h6>
+                    <ul class="list-unstyled">
+                        {% for landmark in location_data.landmarks[:8] %}
+                        <li class="mb-2">
+                            <div class="d-flex align-items-start">
+                                <i class="fas fa-landmark text-warning me-2 mt-1"></i>
+                                <div>
+                                    <div>{{ landmark.name|default(landmark) }}</div>
+                                    {% if landmark.distance %}
+                                    <small class="text-muted">{{ landmark.distance }} away</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+                
+                {% if location_data.building_features %}
+                <div class="col-md-6">
+                    <h6 class="fw-semibold mb-3"><i class="fas fa-building me-2"></i> Building Features</h6>
+                    <ul class="list-unstyled">
+                        {% for feature in location_data.building_features[:8] %}
+                        <li class="mb-2">
+                            <div class="d-flex align-items-start">
+                                <i class="fas fa-check-circle text-success me-2 mt-1"></i>
+                                <div>
+                                    <div>{{ feature.name|default(feature) }}</div>
+                                    {% if feature.confidence %}
+                                    <small class="text-muted">Confidence: {{ feature.confidence }}%</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Address Candidates Ranking (Enhanced) -->
+    {% if location_data.address_candidates and location_data.processing_mode == 'deep' %}
+    <div class="result-card mb-4">
+        <div class="result-card-header">
+            <h4 class="mb-0">
+                <i class="fas fa-trophy me-2"></i> Ranked Address Candidates
+            </h4>
+        </div>
+        <div class="card-body p-4">
+            <p class="text-muted mb-3">All potential addresses analyzed and ranked by confidence score:</p>
+            
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th width="5%">Rank</th>
+                            <th width="35%">Address</th>
+                            <th width="15%">Source</th>
+                            <th width="15%">Confidence</th>
+                            <th width="30%">Evidence</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for candidate in location_data.address_candidates[:10] %}
+                        <tr {% if loop.first %}class="table-success fw-semibold"{% endif %}>
+                            <td>
+                                {% if loop.first %}
+                                <span class="badge bg-success"><i class="fas fa-crown"></i> Best</span>
+                                {% else %}
+                                <span class="badge bg-secondary">#{{ loop.index }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ candidate.address }}</td>
+                            <td>
+                                <span class="badge bg-info">{{ candidate.source|replace('_', ' ')|title }}</span>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="progress flex-grow-1 me-2" style="height: 20px;">
+                                        <div class="progress-bar" 
+                                             style="width: {{ candidate.confidence }}%; background: linear-gradient(90deg, #667eea, #764ba2);">
+                                        </div>
+                                    </div>
+                                    <span>{{ candidate.confidence|round|int }}%</span>
+                                </div>
+                            </td>
+                            <td>
+                                {% if candidate.ocr_evidence %}
+                                <span class="badge bg-warning me-1" title="OCR Detection">
+                                    <i class="fas fa-camera"></i> OCR
+                                </span>
+                                {% endif %}
+                                {% if candidate.property_details %}
+                                <span class="badge bg-primary me-1" title="Property Match">
+                                    <i class="fas fa-home"></i> Property
+                                </span>
+                                {% endif %}
+                                {% if candidate.visual_match %}
+                                <span class="badge bg-success me-1" title="Visual Match">
+                                    <i class="fas fa-eye"></i> Visual
+                                </span>
+                                {% endif %}
+                                {% if candidate.distance %}
+                                <small class="text-muted">{{ candidate.distance }}m away</small>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% if location_data.address_candidates|length > 10 %}
+                <p class="text-muted text-center small mt-2">
+                    Showing top 10 of {{ location_data.address_candidates|length }} analyzed candidates
+                </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
     <!-- Detailed Analysis Results in Collapsible Cards -->
     <div class="row">
         <!-- OCR Results -->

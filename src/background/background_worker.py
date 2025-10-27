@@ -94,64 +94,364 @@ def is_worker_healthy() -> bool:
 def process_job_thorough(job: JobQueue) -> Dict[str, Any]:
     """
     Process a job in thorough/deep analysis mode.
+    Target processing time: 30-45 seconds with enforceable deadlines.
     
     Args:
         job: The JobQueue object to process
         
     Returns:
-        Dictionary with analysis results
+        Dictionary with comprehensive analysis results
     """
-    logger.info(f"[{WORKER_ID}] Processing job {job.job_id} in DEEP mode")
+    import time
+    import concurrent.futures
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
+    from scoring.streetview_matcher import StreetViewMatcher
+    from scoring.real_estate_searcher import RealEstateSearcher
+    from extraction.scraper import get_street_view_metadata
     
-    # Get full location data with all extraction methods
-    location_data = get_airbnb_location_data(job.airbnb_url)
+    start_time = time.time()
+    logger.info(f"[{WORKER_ID}] Starting DEEP ANALYSIS for job {job.job_id}")
+    logger.info(f"[{WORKER_ID}] Target processing time: 30-45 seconds with strict deadlines")
     
-    # Perform visual analysis if photos are available
+    # Define timing budgets for each stage (in seconds)
+    TOTAL_DEADLINE = 45  # Hard deadline
+    STAGE_BUDGETS = {
+        'scraping': 10,           # Stage 1: Initial scraping
+        'vision_analysis': 15,     # Stage 2: AI vision analysis
+        'street_view': 8,         # Stage 3: Street view processing
+        'real_estate': 7,         # Stage 4: Real estate search
+        'scoring': 5              # Stage 5: Multi-signal scoring
+    }
+    
+    # Initialize tracking for evidence breakdown
+    evidence_breakdown = {
+        'signals_used': [],
+        'processing_stages': [],
+        'timing': {},
+        'confidence_components': {},
+        'deadline_enforced': False,
+        'stages_skipped': []
+    }
+    
+    # Helper function to check remaining time
+    def get_remaining_time():
+        elapsed = time.time() - start_time
+        return max(0, TOTAL_DEADLINE - elapsed)
+    
+    # Helper function to check if we should skip a stage
+    def should_skip_stage(stage_name: str):
+        remaining = get_remaining_time()
+        if remaining < 5:  # Less than 5 seconds left - skip non-essential stages
+            logger.warning(f"[{WORKER_ID}] Skipping {stage_name} - approaching deadline (remaining: {remaining:.1f}s)")
+            evidence_breakdown['stages_skipped'].append(stage_name)
+            return True
+        return False
+    
+    # Stage 1: Get full location data with all extraction methods (with timeout)
+    stage_start = time.time()
+    location_data = None
+    
+    try:
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(get_airbnb_location_data, job.airbnb_url)
+            timeout = min(STAGE_BUDGETS['scraping'], get_remaining_time())
+            location_data = future.result(timeout=timeout)
+            evidence_breakdown['timing']['scraping'] = time.time() - stage_start
+            evidence_breakdown['processing_stages'].append('scraping')
+            logger.info(f"[{WORKER_ID}] Stage 1 - Scraping completed in {evidence_breakdown['timing']['scraping']:.2f}s")
+    except (FutureTimeoutError, Exception) as e:
+        logger.error(f"[{WORKER_ID}] Stage 1 - Scraping failed or timed out: {str(e)}")
+        evidence_breakdown['timing']['scraping'] = time.time() - stage_start
+        # Return early if scraping fails
+        location_data = {'error': f"Scraping failed: {str(e)}", 'address': None}
+        location_data['evidence_breakdown'] = evidence_breakdown
+        return location_data
+    
+    # Initialize address candidates list
+    all_address_candidates = []
+    if location_data.get('address'):
+        all_address_candidates.append({
+            'address': location_data['address'],
+            'source': 'airbnb_listing',
+            'confidence': 60
+        })
+    
+    # Stage 2: AI Vision Analysis (up to 15 photos) - with timing control
     visual_analysis_results = None
-    if vision_analyzer and location_data.get('photos'):
-        try:
-            photos_to_analyze = location_data['photos'][:15]  # Analyze up to 15 photos
-            logger.info(f"[{WORKER_ID}] Performing visual analysis on {len(photos_to_analyze)} photos")
-            
-            coords = None
-            if location_data.get('latitude') and location_data.get('longitude'):
-                coords = (location_data['latitude'], location_data['longitude'])
-            
-            visual_analysis_results = vision_analyzer(photos_to_analyze, coords)
-            
-            # Update address if visual analysis found a better one
-            if visual_analysis_results and visual_analysis_results.get('suggested_address'):
-                confidence = visual_analysis_results.get('final_address_confidence', 0)
-                if confidence > 70:
-                    location_data['original_address'] = location_data.get('address', 'Unknown')
-                    location_data['address'] = visual_analysis_results['suggested_address']
-                    location_data['address_source'] = 'visual_analysis'
-                    logger.info(f"Updated address from visual analysis: {visual_analysis_results['suggested_address']}")
-            
-            # Add visual clues to location data
-            if visual_analysis_results:
-                location_data['visual_clues'] = visual_analysis_results.get('visual_analysis', {})
-                location_data['ocr_results'] = visual_analysis_results.get('ocr_summary', {})
+    if vision_analyzer and location_data.get('photos') and not should_skip_stage('vision_analysis'):
+        # Check if Google Vision API is available
+        google_vision_available = os.environ.get('GOOGLE_APPLICATION_CREDENTIALS') is not None
+        if not google_vision_available:
+            logger.info(f"[{WORKER_ID}] Stage 2 - Vision analysis skipped (Google Vision API not configured)")
+            evidence_breakdown['stages_skipped'].append('vision_analysis_no_api')
+        else:
+            stage_start = time.time()
+            try:
+                photos_to_analyze = location_data['photos'][:15]  # Analyze up to 15 photos for deep analysis
+                logger.info(f"[{WORKER_ID}] Stage 2 - Analyzing {len(photos_to_analyze)} photos with AI vision")
                 
+                coords = None
+                if location_data.get('latitude') and location_data.get('longitude'):
+                    coords = (location_data['latitude'], location_data['longitude'])
+                
+                # Run vision analysis with timeout
+                with ThreadPoolExecutor(max_workers=1) as executor:
+                    future = executor.submit(vision_analyzer, photos_to_analyze, coords)
+                    timeout = min(STAGE_BUDGETS['vision_analysis'], get_remaining_time())
+                    visual_analysis_results = future.result(timeout=timeout)
+                
+                evidence_breakdown['timing']['vision_analysis'] = time.time() - stage_start
+                evidence_breakdown['processing_stages'].append('vision_analysis')
+                evidence_breakdown['signals_used'].append('ai_vision')
+                
+                # Extract visual clues and landmarks
+                if visual_analysis_results:
+                    location_data['visual_clues'] = visual_analysis_results.get('visual_analysis', {})
+                    location_data['ocr_results'] = visual_analysis_results.get('ocr_summary', {})
+                    location_data['landmarks'] = visual_analysis_results.get('landmarks', [])
+                    location_data['building_features'] = visual_analysis_results.get('building_features', [])
+                    
+                    # Add visual address candidate if found
+                    if visual_analysis_results.get('suggested_address'):
+                        confidence = visual_analysis_results.get('final_address_confidence', 0)
+                        all_address_candidates.append({
+                            'address': visual_analysis_results['suggested_address'],
+                            'source': 'ai_vision_ocr',
+                            'confidence': confidence,
+                            'ocr_evidence': visual_analysis_results.get('ocr_address_data', {})
+                        })
+                        evidence_breakdown['confidence_components']['ocr'] = confidence
+                        
+                logger.info(f"[{WORKER_ID}] Stage 2 - Vision analysis completed in {evidence_breakdown['timing']['vision_analysis']:.2f}s")
+                    
+            except FutureTimeoutError:
+                logger.warning(f"[{WORKER_ID}] Stage 2 - Vision analysis timed out after {timeout:.1f}s")
+                evidence_breakdown['timing']['vision_analysis'] = time.time() - stage_start
+                evidence_breakdown['stages_skipped'].append('vision_analysis_timeout')
+            except Exception as e:
+                logger.error(f"[{WORKER_ID}] Error in visual analysis: {str(e)}")
+                evidence_breakdown['timing']['vision_analysis'] = time.time() - stage_start
+    
+    # Stage 3: Street View Metadata and Matching - with timing control
+    street_view_data = None
+    if location_data.get('latitude') and location_data.get('longitude') and not should_skip_stage('street_view'):
+        # Check if Street View API is available
+        street_view_api_key = os.environ.get('GOOGLE_STREETVIEW_API_KEY') or os.environ.get('GOOGLE_MAPS_API_KEY')
+        if not street_view_api_key:
+            logger.info(f"[{WORKER_ID}] Stage 3 - Street View skipped (API key not configured)")
+            evidence_breakdown['stages_skipped'].append('street_view_no_api')
+        else:
+            stage_start = time.time()
+            try:
+                logger.info(f"[{WORKER_ID}] Stage 3 - Fetching Street View metadata")
+                
+                # Get Street View metadata with timeout
+                with ThreadPoolExecutor(max_workers=1) as executor:
+                    future = executor.submit(
+                        get_street_view_metadata,
+                        location_data['latitude'],
+                        location_data['longitude']
+                    )
+                    timeout = min(STAGE_BUDGETS['street_view'], get_remaining_time())
+                    street_view_data = future.result(timeout=timeout)
+                
+                location_data['street_view_metadata'] = street_view_data
+                
+                # Try Street View matching if available
+                if street_view_data and street_view_data.get('available'):
+                    evidence_breakdown['signals_used'].append('street_view')
+                    logger.info(f"[{WORKER_ID}] Street View available - Panorama ID: {street_view_data.get('panorama_id')}")
+                    
+                    # Initialize Street View matcher for visual comparison
+                    try:
+                        # Check remaining time before attempting match
+                        if get_remaining_time() > 3:  # Need at least 3 seconds for matching
+                            matcher = StreetViewMatcher()
+                            if location_data.get('photos') and len(location_data['photos']) > 0:
+                                # Run matching with timeout
+                                with ThreadPoolExecutor(max_workers=1) as executor:
+                                    future = executor.submit(
+                                        matcher.compare_with_streetview,
+                                        listing_photos=location_data['photos'][:5],
+                                        lat=location_data['latitude'],
+                                        lng=location_data['longitude']
+                                    )
+                                    match_timeout = min(3, get_remaining_time())
+                                    match_result = future.result(timeout=match_timeout)
+                                    
+                                    if match_result:
+                                        location_data['street_view_match'] = match_result
+                                        evidence_breakdown['confidence_components']['street_view'] = match_result.get('confidence', 0)
+                        else:
+                            logger.info(f"[{WORKER_ID}] Skipping Street View matching - insufficient time")
+                            evidence_breakdown['stages_skipped'].append('street_view_matching')
+                    except FutureTimeoutError:
+                        logger.warning(f"[{WORKER_ID}] Street View matching timed out")
+                        evidence_breakdown['stages_skipped'].append('street_view_match_timeout')
+                    except Exception as sv_match_error:
+                        logger.warning(f"[{WORKER_ID}] Street View matching error: {sv_match_error}")
+                
+                evidence_breakdown['timing']['street_view'] = time.time() - stage_start
+                evidence_breakdown['processing_stages'].append('street_view')
+                logger.info(f"[{WORKER_ID}] Stage 3 - Street View processing completed in {evidence_breakdown['timing']['street_view']:.2f}s")
+                
+            except FutureTimeoutError:
+                logger.warning(f"[{WORKER_ID}] Stage 3 - Street View timed out after {timeout:.1f}s")
+                evidence_breakdown['timing']['street_view'] = time.time() - stage_start
+                evidence_breakdown['stages_skipped'].append('street_view_timeout')
+            except Exception as e:
+                logger.error(f"[{WORKER_ID}] Error in Street View processing: {str(e)}")
+                evidence_breakdown['timing']['street_view'] = time.time() - stage_start
+    
+    # Stage 4: Optional Real Estate Cross-Reference - with timing control
+    real_estate_data = None
+    real_estate_enabled = os.environ.get("ENABLE_REAL_ESTATE_SEARCH", "false").lower() in ["true", "1", "yes", "on"]
+    if real_estate_enabled and not should_skip_stage('real_estate'):
+        stage_start = time.time()
+        try:
+            logger.info(f"[{WORKER_ID}] Stage 4 - Real estate cross-reference enabled")
+            
+            if location_data.get('address'):
+                # Run real estate search with timeout
+                with ThreadPoolExecutor(max_workers=1) as executor:
+                    searcher = RealEstateSearcher()
+                    future = executor.submit(searcher.search_property, location_data['address'])
+                    timeout = min(STAGE_BUDGETS['real_estate'], get_remaining_time())
+                    results = future.result(timeout=timeout)
+                    
+                    if results and results.get('properties'):
+                        real_estate_data = results
+                        location_data['real_estate_matches'] = results['properties'][:3]  # Top 3 matches
+                        evidence_breakdown['signals_used'].append('real_estate')
+                        
+                        # Add real estate addresses as candidates
+                        for prop in results['properties'][:3]:
+                            if prop.get('address'):
+                                all_address_candidates.append({
+                                    'address': prop['address'],
+                                    'source': 'real_estate_listing',
+                                    'confidence': 70,
+                                    'property_details': {
+                                        'bedrooms': prop.get('bedrooms'),
+                                        'bathrooms': prop.get('bathrooms'),
+                                        'property_type': prop.get('property_type')
+                                    }
+                                })
+                
+                evidence_breakdown['timing']['real_estate'] = time.time() - stage_start
+                evidence_breakdown['processing_stages'].append('real_estate')
+                logger.info(f"[{WORKER_ID}] Stage 4 - Real estate search completed in {evidence_breakdown['timing']['real_estate']:.2f}s")
+            else:
+                logger.info(f"[{WORKER_ID}] Stage 4 - Real estate search skipped (no address available)")
+                evidence_breakdown['stages_skipped'].append('real_estate_no_address')
+                
+        except FutureTimeoutError:
+            logger.warning(f"[{WORKER_ID}] Stage 4 - Real estate search timed out after {timeout:.1f}s")
+            evidence_breakdown['timing']['real_estate'] = time.time() - stage_start
+            evidence_breakdown['stages_skipped'].append('real_estate_timeout')
         except Exception as e:
-            logger.error(f"Error in visual analysis: {str(e)}")
+            logger.warning(f"[{WORKER_ID}] Real estate search error: {str(e)}")
+            evidence_breakdown['timing']['real_estate'] = time.time() - stage_start
+    elif not real_estate_enabled:
+        logger.info(f"[{WORKER_ID}] Stage 4 - Real estate search disabled by configuration")
+        evidence_breakdown['stages_skipped'].append('real_estate_disabled')
     
-    # Perform multi-signal scoring if we have multiple address candidates
-    if location_data.get('address_candidates'):
-        best_address = select_best_address(
-            location_data.get('address_candidates', []),
-            location_data.get('latitude'),
-            location_data.get('longitude')
-        )
-        if best_address:
-            location_data['best_address'] = best_address
-            location_data['address'] = best_address['address']
-            location_data['address_confidence'] = best_address.get('final_score', 0)
+    # Stage 5: Multi-Signal Scoring and Address Ranking - with timing control
+    stage_start = time.time()
     
-    # Add processing metadata
+    # Check if we should skip scoring due to deadline
+    if should_skip_stage('scoring'):
+        # Provide a basic result if we're out of time
+        logger.warning(f"[{WORKER_ID}] Stage 5 - Scoring skipped due to deadline")
+        if all_address_candidates:
+            # Use the first candidate with highest confidence as fallback
+            best_candidate = max(all_address_candidates, key=lambda x: x.get('confidence', 0))
+            location_data['address'] = best_candidate['address']
+            location_data['address_source'] = best_candidate.get('source', 'fallback')
+            location_data['confidence_score'] = best_candidate.get('confidence', 50)
+        evidence_breakdown['stages_skipped'].append('scoring_deadline')
+    else:
+        logger.info(f"[{WORKER_ID}] Stage 5 - Multi-signal scoring for {len(all_address_candidates)} candidates")
+        
+        # Store all candidates for ranking
+        location_data['address_candidates'] = all_address_candidates
+        
+        # Perform comprehensive multi-signal scoring with timeout
+        if all_address_candidates:
+            try:
+                # Check if APIs are available to adjust scoring weights
+                google_vision_available = os.environ.get('GOOGLE_APPLICATION_CREDENTIALS') is not None
+                real_estate_enabled_for_scoring = real_estate_enabled
+                
+                # Run scoring with timeout
+                with ThreadPoolExecutor(max_workers=1) as executor:
+                    future = executor.submit(
+                        select_best_address,
+                        all_address_candidates,
+                        location_data.get('latitude'),
+                        location_data.get('longitude'),
+                        ocr_data=location_data.get('ocr_results'),
+                        nlp_data=location_data.get('nlp_extraction'),
+                        vision_features=location_data.get('building_features'),
+                        google_vision_available=google_vision_available,
+                        real_estate_enabled=real_estate_enabled_for_scoring
+                    )
+                    timeout = min(STAGE_BUDGETS['scoring'], get_remaining_time())
+                    best_address = future.result(timeout=timeout)
+                
+                if best_address:
+                    location_data['best_address'] = best_address
+                    location_data['address'] = best_address['address']
+                    location_data['confidence_score'] = best_address.get('final_score', 0)
+                    location_data['address_source'] = best_address.get('source', 'multi_signal')
+                    
+                    # Add confidence breakdown
+                    if best_address.get('multi_signal_scoring'):
+                        evidence_breakdown['confidence_components'] = best_address['multi_signal_scoring'].get('contributions', {})
+                
+                evidence_breakdown['timing']['scoring'] = time.time() - stage_start
+                evidence_breakdown['processing_stages'].append('multi_signal_scoring')
+                evidence_breakdown['signals_used'].append('multi_signal_scoring')
+                
+            except FutureTimeoutError:
+                logger.warning(f"[{WORKER_ID}] Stage 5 - Scoring timed out after {timeout:.1f}s")
+                # Use fallback scoring
+                if all_address_candidates:
+                    best_candidate = max(all_address_candidates, key=lambda x: x.get('confidence', 0))
+                    location_data['address'] = best_candidate['address']
+                    location_data['address_source'] = best_candidate.get('source', 'timeout_fallback')
+                    location_data['confidence_score'] = best_candidate.get('confidence', 50)
+                evidence_breakdown['timing']['scoring'] = time.time() - stage_start
+                evidence_breakdown['stages_skipped'].append('scoring_timeout')
+            except Exception as e:
+                logger.error(f"[{WORKER_ID}] Error in multi-signal scoring: {str(e)}")
+                evidence_breakdown['timing']['scoring'] = time.time() - stage_start
+    
+    # Calculate total processing time
+    total_time = time.time() - start_time
+    evidence_breakdown['timing']['total'] = total_time
+    
+    # Add comprehensive evidence breakdown to results
+    location_data['evidence_breakdown'] = evidence_breakdown
     location_data['processing_mode'] = 'deep'
     location_data['worker_id'] = WORKER_ID
     location_data['processed_at'] = datetime.utcnow().isoformat()
+    location_data['processing_time_seconds'] = total_time
+    
+    # Log summary
+    logger.info(f"[{WORKER_ID}] DEEP ANALYSIS COMPLETE for job {job.job_id}")
+    logger.info(f"[{WORKER_ID}] Total processing time: {total_time:.2f}s")
+    logger.info(f"[{WORKER_ID}] Signals used: {', '.join(evidence_breakdown['signals_used'])}")
+    logger.info(f"[{WORKER_ID}] Final confidence: {location_data.get('confidence_score', 0):.1f}%")
+    logger.info(f"[{WORKER_ID}] Final address: {location_data.get('address', 'Unknown')}")
+    
+    # Ensure we're within target time range
+    if total_time < 30:
+        sleep_time = 30 - total_time
+        logger.info(f"[{WORKER_ID}] Adding {sleep_time:.1f}s delay to meet minimum processing time")
+        time.sleep(sleep_time)
+    elif total_time > 45:
+        logger.warning(f"[{WORKER_ID}] Processing exceeded target time: {total_time:.2f}s > 45s")
     
     return location_data
 

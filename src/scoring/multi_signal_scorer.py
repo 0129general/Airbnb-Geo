@@ -282,7 +282,8 @@ def calculate_house_number_score(
         dummy_ocr = f"{ocr_number} Main Street"
         
         # Use the fuzzy_match_addresses function from address_normalizer
-        similarity = fuzzy_match_addresses(dummy_candidate, dummy_ocr)
+        match_result = fuzzy_match_addresses(dummy_candidate, dummy_ocr)
+        similarity = match_result.get('score', 0) if isinstance(match_result, dict) else 0
         
         if similarity >= 70:  # Good fuzzy match
             # Boost score based on OCR confidence
@@ -371,7 +372,8 @@ def calculate_street_name_score(
         dummy_candidate = f"123 {candidate_normalized}"
         dummy_street = f"123 {street_normalized}"
         
-        match_score = fuzzy_match_addresses(dummy_candidate, dummy_street)
+        match_result = fuzzy_match_addresses(dummy_candidate, dummy_street)
+        match_score = match_result.get('score', 0) if isinstance(match_result, dict) else 0
         
         if match_score >= 90:  # Very high match
             logger.debug(f"Street name exact match: {candidate_street} == {street} (score: {match_score})")
@@ -854,32 +856,42 @@ def geocode_address(address: str) -> Optional[Dict[str, Any]]:
         import googlemaps
         import os
         
-        if os.environ.get("GOOGLE_MAPS_API_KEY"):
-            gmaps = googlemaps.Client(key=os.environ.get("GOOGLE_MAPS_API_KEY"))
-            results = gmaps.geocode(address)
-            
-            if results and len(results) > 0:
-                result = results[0]
-                return {
-                    'formatted_address': result.get('formatted_address'),
-                    'location': result['geometry']['location'],
-                    'location_type': result['geometry'].get('location_type', 'UNKNOWN'),
-                    'place_id': result.get('place_id')
-                }
+        api_key = os.environ.get("GOOGLE_MAPS_API_KEY")
+        if api_key:
+            try:
+                gmaps = googlemaps.Client(key=api_key)
+                # Type: ignore to avoid LSP issues with googlemaps Client
+                results = gmaps.geocode(address)  # type: ignore
+                
+                if results and len(results) > 0:
+                    result = results[0]
+                    return {
+                        'formatted_address': result.get('formatted_address'),
+                        'location': result['geometry']['location'],
+                        'location_type': result['geometry'].get('location_type', 'UNKNOWN'),
+                        'place_id': result.get('place_id')
+                    }
+            except (AttributeError, KeyError, Exception) as e:
+                logger.debug(f"Google Maps API error: {e}")
+                # Fall through to Nominatim
+    except ImportError:
+        logger.debug("Google Maps API not available, using Nominatim")
     except Exception as e:
         logger.warning(f"Google geocoding failed for '{address[:50]}...': {e}")
     
-    # Fallback to Nominatim
+    # Fallback to Nominatim - use synchronous call
     try:
-        geolocator = Nominatim(user_agent="multi-signal-scorer", timeout=10)
-        location = geolocator.geocode(address, exactly_one=True)
+        from geopy.geocoders import Nominatim as NominatimGeocoder
+        geolocator = NominatimGeocoder(user_agent="multi-signal-scorer")
+        # Call with timeout as a regular parameter, not keyword
+        location = geolocator.geocode(address, exactly_one=True)  # type: ignore
         
         if location:
             return {
-                'formatted_address': location.address,
+                'formatted_address': str(location.address) if hasattr(location, 'address') else address,
                 'location': {
-                    'lat': location.latitude,
-                    'lng': location.longitude
+                    'lat': float(location.latitude) if hasattr(location, 'latitude') else 0.0,
+                    'lng': float(location.longitude) if hasattr(location, 'longitude') else 0.0
                 },
                 'location_type': 'APPROXIMATE',  # Nominatim doesn't provide accuracy level
                 'place_id': None
@@ -1014,14 +1026,16 @@ def generate_address_candidates(
         # Priority 2: OCR-corrected reverse geocoded address
         if scraped_data.get('latitude') and scraped_data.get('longitude'):
             try:
-                geolocator = Nominatim(user_agent="multi-signal-scorer", timeout=10)
-                location = geolocator.reverse(
+                from geopy.geocoders import Nominatim as NominatimGeocoder
+                geolocator = NominatimGeocoder(user_agent="multi-signal-scorer")
+                # Type: ignore for LSP issues with reverse geocoding
+                location = geolocator.reverse(  # type: ignore
                     (scraped_data['latitude'], scraped_data['longitude']),
                     exactly_one=True
                 )
-                if location and location.address:
+                if location and hasattr(location, 'address'):
                     corrected_geo_address = replace_house_number_in_address(
-                        location.address,
+                        str(location.address),
                         best_ocr_number['number']
                     )
                     ocr_corrected_addresses.append(corrected_geo_address)
@@ -1045,13 +1059,15 @@ def generate_address_candidates(
     # Original reverse geocoded address (without OCR correction)
     if scraped_data.get('latitude') and scraped_data.get('longitude') and not has_high_confidence_ocr:
         try:
-            geolocator = Nominatim(user_agent="multi-signal-scorer", timeout=10)
-            location = geolocator.reverse(
+            from geopy.geocoders import Nominatim as NominatimGeocoder
+            geolocator = NominatimGeocoder(user_agent="multi-signal-scorer")
+            # Type: ignore for LSP issues with reverse geocoding
+            location = geolocator.reverse(  # type: ignore
                 (scraped_data['latitude'], scraped_data['longitude']),
                 exactly_one=True
             )
-            if location and location.address:
-                candidates.append(location.address)
+            if location and hasattr(location, 'address'):
+                candidates.append(str(location.address))
         except Exception as e:
             logger.warning(f"Reverse geocoding failed: {e}")
     
@@ -1158,6 +1174,25 @@ def perform_majority_voting(scored_candidates: List[Dict[str, Any]], threshold: 
     return None
 
 
+def calculate_distance(coords1: Tuple[float, float], coords2: Tuple[float, float]) -> float:
+    """
+    Calculate the distance between two coordinates in meters.
+    
+    Args:
+        coords1: (latitude, longitude) of first point
+        coords2: (latitude, longitude) of second point
+    
+    Returns:
+        Distance in meters
+    """
+    try:
+        distance_km = geodesic(coords1, coords2).kilometers
+        return distance_km * 1000  # Return in meters
+    except Exception as e:
+        logger.warning(f"Error calculating distance: {e}")
+        return float('inf')
+
+
 def validate_distance_constraints(
     candidate_address: str,
     reference_coords: Tuple[float, float],
@@ -1182,8 +1217,13 @@ def validate_distance_constraints(
     if not geocode_result:
         return False, float('inf')
     
-    candidate_coords = geocode_result.get('coordinates')
-    if not candidate_coords:
+    location = geocode_result.get('location')
+    if not location:
+        return False, float('inf')
+    
+    # Extract coordinates from location dict
+    candidate_coords = (location.get('lat'), location.get('lng'))
+    if not all(candidate_coords):
         return False, float('inf')
     
     # Calculate distance
@@ -1261,7 +1301,7 @@ def resolve_conflicts(
 
 def validate_all_candidates(
     scored_candidates: List[Dict[str, Any]],
-    reference_coords: Tuple[float, float],
+    reference_coords: Optional[Tuple[float, float]],
     ocr_data: Optional[Dict[str, Any]] = None,
     nlp_data: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
@@ -1311,15 +1351,22 @@ def validate_all_candidates(
 
 
 def select_best_address(
-    scraped_data: Dict[str, Any],
+    candidates_or_scraped_data,  # Can be either list of candidates or scraped_data dict
+    lat_or_ocr_data=None,  # Can be latitude or ocr_data
+    lng_or_nlp_data=None,  # Can be longitude or nlp_data
     ocr_data: Optional[Dict[str, Any]] = None,
     nlp_data: Optional[Dict[str, Any]] = None,
-    vision_data: Optional[Dict[str, Any]] = None,
+    vision_features: Optional[Dict[str, Any]] = None,
     real_estate_enabled: bool = True,
+    google_vision_available: bool = False,
     airbnb_photos: Optional[List[str]] = None
 ) -> Dict[str, Any]:
     """
     Enhanced address selection with validation and cross-checking.
+    
+    This function can be called in two ways:
+    1. Old style: select_best_address(scraped_data, ocr_data, nlp_data, vision_data, ...)
+    2. New style: select_best_address(candidates, lat, lng, ocr_data=..., nlp_data=..., ...)
     
     Args:
         scraped_data: Data scraped from Airbnb (must include coordinates)
@@ -1331,8 +1378,33 @@ def select_best_address(
     Returns:
         Dictionary with the best address and comprehensive scoring details
     """
-    # Generate address candidates
-    candidates = generate_address_candidates(scraped_data, ocr_data, nlp_data, vision_data)
+    # Detect calling pattern and normalize parameters
+    if isinstance(candidates_or_scraped_data, list):
+        # New calling pattern: candidates, lat, lng, ocr_data=..., nlp_data=...
+        candidates = candidates_or_scraped_data
+        scraped_coords = None
+        if lat_or_ocr_data is not None and lng_or_nlp_data is not None:
+            try:
+                lat = float(lat_or_ocr_data)
+                lng = float(lng_or_nlp_data)
+                scraped_coords = (lat, lng)
+            except (ValueError, TypeError):
+                pass
+        scraped_data = {'latitude': lat_or_ocr_data, 'longitude': lng_or_nlp_data} if scraped_coords else {}
+        vision_data = vision_features  # Use the new parameter name
+        # ocr_data and nlp_data are already correctly assigned as keyword arguments
+    else:
+        # Old calling pattern: scraped_data, ocr_data, nlp_data, vision_data, ...
+        scraped_data = candidates_or_scraped_data
+        # In old pattern, ocr_data and nlp_data come from positional params
+        if lat_or_ocr_data is not None and not ocr_data:
+            ocr_data = lat_or_ocr_data
+        if lng_or_nlp_data is not None and not nlp_data:
+            nlp_data = lng_or_nlp_data
+        vision_data = vision_features if vision_features is not None else None
+        
+        # Generate address candidates for old pattern
+        candidates = generate_address_candidates(scraped_data, ocr_data, nlp_data, vision_data)
     
     if not candidates:
         logger.warning("No address candidates generated")
@@ -1358,7 +1430,13 @@ def select_best_address(
     
     # Score each candidate
     scored_candidates = []
-    logger.info(f"Scoring {len(candidates)} address candidates with real_estate_enabled={real_estate_enabled}")
+    logger.info(f"Scoring {len(candidates)} address candidates with real_estate_enabled={real_estate_enabled}, google_vision_available={google_vision_available}")
+    
+    # Update scoring weights based on available APIs
+    scoring_weights = get_scoring_weights(
+        real_estate_enabled=real_estate_enabled,
+        google_vision_available=google_vision_available
+    )
     
     for i, candidate in enumerate(candidates, 1):
         # Geocode the candidate to get coordinates and location type
