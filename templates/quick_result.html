@@ -651,90 +651,77 @@
         });
     }
 
-    // Initialize Google Maps
-    {% if location_data.latitude and location_data.longitude and google_maps_api_key %}
-    function initMap() {
-        // Regular Map
-        const location = { lat: {{ location_data.latitude }}, lng: {{ location_data.longitude }} };
+    // Initialize maps when DOM is ready
+    {% if location_data.latitude and location_data.longitude %}
+    document.addEventListener('DOMContentLoaded', function() {
+        const lat = {{ location_data.latitude }};
+        const lng = {{ location_data.longitude }};
         
-        const map = new google.maps.Map(document.getElementById("map"), {
-            zoom: 16,
-            center: location,
-            mapTypeId: 'hybrid',
-            styles: [
-                {
-                    featureType: "poi",
-                    elementType: "labels",
-                    stylers: [{ visibility: "off" }]
-                }
-            ]
-        });
-
-        const marker = new google.maps.Marker({
-            position: location,
-            map: map,
-            title: "{{ location_data.address|default('Property Location') }}",
-            animation: google.maps.Animation.DROP
-        });
-
-        // Add circle to show approximate area
-        const circle = new google.maps.Circle({
-            strokeColor: "#6366f1",
-            strokeOpacity: 0.8,
-            strokeWeight: 2,
-            fillColor: "#6366f1",
-            fillOpacity: 0.15,
-            map,
-            center: location,
-            radius: 50, // 50 meters
-        });
-
-        // Street View
-        const panorama = new google.maps.StreetViewPanorama(
-            document.getElementById("street-view"),
-            {
-                position: location,
-                pov: {
-                    heading: 0,
-                    pitch: 0,
-                },
-                zoom: 1,
-                addressControl: false,
-                linksControl: true,
-                panControl: true,
-                enableCloseButton: false,
-            }
-        );
-
-        // Hide loading spinner once street view loads
-        panorama.addListener("position_changed", () => {
+        // Initialize Leaflet map
+        try {
+            const map = L.map('map').setView([lat, lng], 16);
+            
+            // Add OpenStreetMap tiles
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 19
+            }).addTo(map);
+            
+            // Add a marker at the property location
+            const marker = L.marker([lat, lng]).addTo(map);
+            marker.bindPopup("{{ location_data.address|default('Property Location') }}");
+            
+            // Add a circle to indicate the approximate area
+            L.circle([lat, lng], {
+                color: '#6366f1',
+                fillColor: '#6366f1',
+                fillOpacity: 0.15,
+                radius: 50 // 50 meters
+            }).addTo(map);
+            
+            // Make sure the map renders correctly
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 100);
+        } catch (e) {
+            console.error('Error initializing map:', e);
+            document.getElementById('map').innerHTML = '<div class="text-center p-5"><i class="fas fa-map fa-3x text-muted mb-3"></i><p class="text-muted">Unable to load map</p></div>';
+        }
+        
+        // Handle Street View with Google Street View Static API
+        initStreetView(lat, lng);
+    });
+    
+    function initStreetView(lat, lng) {
+        // For Street View, we'll use Google Street View Image API if key is available
+        {% if google_maps_api_key %}
+        const streetViewUrl = `https://maps.googleapis.com/maps/api/streetview?size=600x400&location=${lat},${lng}&key={{ google_maps_api_key }}`;
+        const streetViewContainer = document.getElementById('street-view');
+        
+        // Create an image element for static street view
+        const img = document.createElement('img');
+        img.src = streetViewUrl;
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.objectFit = 'cover';
+        img.alt = 'Street View';
+        
+        img.onload = function() {
+            streetViewContainer.innerHTML = '';
+            streetViewContainer.appendChild(img);
             document.getElementById("street-view-loading").style.display = "none";
-        });
-
-        // Check if Street View is available
-        const streetViewService = new google.maps.StreetViewService();
-        streetViewService.getPanorama({ location: location, radius: 50 }, (data, status) => {
-            if (status !== "OK") {
-                document.getElementById("street-view-container").innerHTML = 
-                    '<div class="text-center p-5"><i class="fas fa-street-view fa-3x text-muted mb-3"></i><p class="text-muted">Street View is not available for this location</p></div>';
-            }
-        });
-    }
-
-    // Load Google Maps API
-    function loadGoogleMaps() {
-        const script = document.createElement("script");
-        script.src = "https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initMap";
-        script.async = true;
-        script.defer = true;
-        document.head.appendChild(script);
-    }
-
-    // Load maps when page is ready
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", loadGoogleMaps);
-    } else {
-        loadGoogleMaps();
+        };
+        
+        img.onerror = function() {
+            streetViewContainer.innerHTML = '<div class="text-center p-5"><i class="fas fa-street-view fa-3x text-muted mb-3"></i><p class="text-muted">Street View is not available for this location</p></div>';
+            document.getElementById("street-view-loading").style.display = "none";
+        };
+        {% else %}
+        // No Google Maps API key available
+        document.getElementById('street-view-container').innerHTML = 
+            '<div class="text-center p-5"><i class="fas fa-street-view fa-3x text-muted mb-3"></i><p class="text-muted">Street View requires Google Maps API key</p></div>';
+        document.getElementById("street-view-loading").style.display = "none";
+        {% endif %}
     }
     {% endif %}
 </script>

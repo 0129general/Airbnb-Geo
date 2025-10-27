@@ -1,13 +1,17 @@
 document.addEventListener('DOMContentLoaded', function() {
     
-    // Initialize map if coordinates are available
+    // Initialize map only if coordinates are available and not on quick results page
+    // (Quick results page has its own map initialization)
     const mapContainer = document.getElementById('map');
-    if (mapContainer) {
+    if (mapContainer && mapContainer.dataset.lat && mapContainer.dataset.lng) {
         const lat = parseFloat(mapContainer.dataset.lat);
         const lng = parseFloat(mapContainer.dataset.lng);
         
         if (!isNaN(lat) && !isNaN(lng)) {
-            initMap(lat, lng);
+            // Only initialize if not on quick results page
+            if (!window.location.pathname.includes('/quick_results/')) {
+                initMap(lat, lng);
+            }
         }
     }
     
